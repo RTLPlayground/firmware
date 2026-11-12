@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "rtl837x_serdes.h"
+#include "rtl837x_ptp.h"
 
 #define MACHINE_STR_HELPER(x)  #x
 #define MACHINE_STR(x) MACHINE_STR_HELPER(x)
@@ -185,6 +186,8 @@ struct machine {
 	// overridden" and keeps the reset default, which every board without
 	// mirrored pairs relies on.
 	uint8_t mdi_cfg;
+	uint8_t n_additional_ptp;
+	struct ptp_module ptp[3];
 };
 
 struct machine_runtime
