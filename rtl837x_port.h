@@ -61,6 +61,7 @@ void port_l2mc_set(uint8_t mac_last, __xdata uint16_t vid, __xdata uint16_t pmas
 void port_l2_forget_port(uint8_t port) __banked;
 void vlan_create(void) __banked;
 void vlan_delete(uint16_t vlan) __banked;
+void vlan_port_change(__xdata uint16_t vlan, __xdata uint8_t port, __xdata bool add, __xdata bool tagged) __banked;
 void vlan_dump(void) __banked;
 void port_mirror_set(uint8_t port, __xdata uint16_t rx_pmask, __xdata uint16_t tx_pmask) __banked;
 void port_mirror_del(void) __banked;

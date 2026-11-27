@@ -248,6 +248,13 @@ SRCS += \
 	cli/cmd_parser.c \
 	cli/cmd_parse_util.c \
 	cli/cmd_parse_1.c \
+	cli/cmd_parse_2_debug.c \
+	cli/cmd_parse_2_feature.c \
+	cli/cmd_parse_2_system.c \
+	cli/cmd_parse_2_lag.c \
+	cli/cmd_parse_2_port.c \
+	cli/cmd_parse_2_stp.c \
+	cli/cmd_parse_2_vlan.c \
 	cli/cmd_parse_stp.c
 
 # The "health" command exists only with HEALTH=1

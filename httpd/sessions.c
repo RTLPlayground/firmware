@@ -18,7 +18,7 @@
 #include "rtl837x_common.h"
 #include "sessions.h"
 
-extern volatile __xdata uint8_t sfr_data[4];
+extern __xdata uint8_t sfr_data[4];
 extern __xdata uint16_t session_timeout;
 extern __xdata uint32_t now;
 extern __xdata uint8_t authenticated;
