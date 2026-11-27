@@ -10,6 +10,7 @@
 extern __xdata uint8_t cmd_buffer[CMD_BUF_SIZE];
 extern __bit cmd_available;
 extern __xdata uint8_t err_status;
+extern __xdata uint8_t sfr_data[4];
 
 void cmd_tokenize(void) __banked;
 void cmd_parser(void) __banked;
