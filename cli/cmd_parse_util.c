@@ -18,6 +18,7 @@ extern __code const struct machine machine;
 __xdata uint8_t hexvalue[4] = { 0 };
 
 __xdata uint8_t ip[4];
+__xdata uint8_t ip_prefix;
 __xdata uint8_t mac_parse_result[6];
 
 __xdata uint16_t atoi_results_short;
@@ -266,6 +267,58 @@ err:
 	return 0;
 }
 
+/*
+ * Parse an address in the format of: 192.168.10.10/24
+ */
+uint8_t parse_ip_with_cidr(uint8_t idx)
+{
+	uint8_t b = 0;
+	uint8_t ret;
+	uint8_t idx_start = idx;
+
+	/* Parse the four IPv4 octets. */
+	while (b < 4) {
+		ret = atoi_byte(idx);
+		if (ret == 0)
+			goto err;
+
+		idx += ret;
+		ip[b++] = atoi_results_u8;
+
+		ret = cmd_buffer[idx];
+		if (b < 4) {
+			if (ret != '.')
+				goto err;
+			idx++; /* Skip the dot. */
+		} else {
+			if (ret != '/')
+				goto err;
+			idx++; /* Skip the slash. */
+		}
+	}
+
+	/* Parse the CIDR prefix (0–32). */
+	ret = atoi_byte(idx);
+	if (ret == 0 || atoi_results_u8 > 32)
+		goto err;
+
+	ip_prefix = atoi_results_u8;
+	idx += ret;
+
+	/* Require SPACE or NUL after the prefix. */
+	ret = cmd_buffer[idx];
+	if (ret == ' ')
+		idx++;
+	else if (ret != NUL)
+		goto err;
+
+	return idx - idx_start;
+
+	err:
+		print_string("Error in IP/CIDR format\n");
+	return 0;
+}
+
 // Prints an IPv4 address.
 void print_ip(__xdata uint8_t * ptr) __banked
 {
@@ -354,9 +407,12 @@ void cmd_error(__code const char *msg)
 }
 
 
-uint8_t cmd_name_char(uint8_t c)
+uint8_t name_char(uint8_t c)
 {
 	if (c < 0x20 || c > 0x7e || c == '"' || c == '\\')
 		return '.';
 	return c;
 }
+
+
+

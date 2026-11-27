@@ -1,0 +1,64 @@
+#include "cmd_parse_2_vlan.h"
+
+#include "cmd_parser.h"
+#include "cmd_parse_util.h"
+
+extern __xdata uint16_t vlan_ptr;
+extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
+extern __code const uint8_t * __code const hex;
+
+// vlan 2 remove
+void cmd_parse_vlan_NUMBER_remove(void) {
+    if (cmd_words_len < 3)
+        return;
+
+    vlan_delete(vlan_settings.vlan);
+}
+
+//vlan 2 name <name>
+void cmd_parse_vlan_NUMBER_name(void) {
+
+    vlan_name_remove(vlan_settings.vlan);
+
+    if (cmd_words_len > 3) {
+        if (vlan_ptr > (VLAN_NAMES_SIZE - 5)) {
+            print_string("VLAN name table full, name ignored\n");
+        } else {
+            uint8_t pos = cmd_words_b[2];
+            __xdata uint8_t *vlan_str = &vlan_names[vlan_ptr];
+            *vlan_str++ = hex[(vlan_settings.vlan >> 8) & 0xf];
+            *vlan_str++ = hex[(vlan_settings.vlan >> 4) & 0xf] ;
+            *vlan_str++ = hex[vlan_settings.vlan & 0xf];
+            while(!cmd_is_space_or_nul(pos)) {
+                uint8_t c = name_char(cmd_buffer[pos++]);
+                write_char(c);
+                *vlan_str++ = c;
+            }
+            *vlan_str++ = ' ';
+            *vlan_str = NUL;
+            vlan_ptr = vlan_str - vlan_names;
+            print_string("<\n");
+        }
+    }
+    vlan_create();
+}
+
+// vlan 2 show
+// vlan 2 name <name
+// vlan 2 remove
+// vlan 2 create
+void cmd_parse_vlan_NUMBER(void) {
+    if (cmd_words_len < 3)
+        return;
+
+    if (cmd_compare(2, "show")) {
+        vlan_dump();
+        //ROBTODO make this better.
+    } else if (cmd_compare(2, "name")) {
+        cmd_parse_vlan_NUMBER_name();
+    } else if (cmd_compare(2, "remove")) {
+        cmd_parse_vlan_NUMBER_remove();
+    } else if (cmd_compare(2, "create")) {
+        vlan_create();
+    }
+}

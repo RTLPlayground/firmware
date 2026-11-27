@@ -8,7 +8,7 @@
  */
 
 #include <stdint.h>
-
+#include "rtl837x_regs.h"
 #include "rtl837x_common.h"
 #include "cmd_parser.h"
 
@@ -27,6 +27,7 @@ extern __xdata char save_cmd;
 /* Results of the argument parsers below */
 extern __xdata uint8_t hexvalue[4];
 extern __xdata uint8_t ip[4];
+extern __xdata uint8_t ip_prefix;
 extern __xdata uint8_t mac_parse_result[6];
 extern __xdata uint16_t atoi_results_short;
 extern __xdata uint8_t atoi_results_u8;
@@ -47,6 +48,7 @@ uint8_t cmd_arg_port_cpu_separator(uint8_t idx);
 __bit cmd_is_space(uint8_t idx);
 __bit cmd_is_space_or_nul(uint8_t idx);
 
+uint8_t parse_ip_with_cidr(uint8_t idx);
 uint8_t parse_ip(uint8_t idx);
 uint8_t parse_mac(uint8_t idx);
 
@@ -54,6 +56,6 @@ uint8_t parse_mac(uint8_t idx);
 void cmd_error(__code const char *msg);
 
 /* Maps characters that are not safe in a name (control characters, quotes, backslash) to '.' */
-uint8_t cmd_name_char(uint8_t c);
+uint8_t name_char(uint8_t c);
 
 #endif

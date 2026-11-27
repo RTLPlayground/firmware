@@ -248,6 +248,54 @@ void vlan_create(void) __banked
 
 }
 
+// Manipulates a single port status within a vlan
+void vlan_port_change(__xdata uint16_t vlan, __xdata uint8_t port, __xdata bool add, __xdata bool tagged) __banked
+{
+	__xdata uint16_t members;
+	__xdata uint16_t tag_set;
+	__xdata uint16_t untag;
+	__xdata uint16_t pmask = ((uint16_t)1) << port;
+
+	pmask &= ~PMASK_CPU;
+
+	vlan_get(vlan);
+	if (sfr_data[0] & 0x02) {
+		members = (((uint16_t)sfr_data[2] & 0x03) << 8) | sfr_data[3];
+		// Untag bits are 10-19, tagged members are those with their untag bit clear
+		tag_set = ~((((uint16_t)sfr_data[1] & 0x0f) << 6) | (sfr_data[2] >> 2)) & members;
+	} else {
+		if (!add) {
+			return;
+		}
+		// New VLAN: the CPU-port is always a tagged member
+		members = PMASK_CPU;
+		tag_set = PMASK_CPU;
+	}
+
+	if (add) {
+		members |= pmask;
+		if (tagged)
+			tag_set |= pmask;
+		else
+			tag_set &= ~pmask;
+	} else {
+		members &= ~pmask;
+		tag_set &= ~pmask;
+	}
+
+	// The untag set is every port not in the tagged set
+	untag = ~tag_set;
+
+	// On RTL8372, port-bits 0-2 must be 0, although they are not members
+	if (!machine_detected.isRTL8373)
+		untag &= 0x1f8;
+
+	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0x02, (untag >> 6) & 0x0f, (untag << 2) | (members >> 8), members);
+	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
+
+	wait_table_ready();
+	return;
+}
 
 /*
  * Configures a default VLAN 1 and enables 4k VLAN tables

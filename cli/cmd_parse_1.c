@@ -1,127 +1,29 @@
 #include "cmd_parse_1.h"
 #include "cmd_parse_util.h"
+#include "cmd_parse_2_debug.h"
+#include "cmd_parse_2_feature.h"
+#include "cmd_parse_2_system.h"
+#include "cmd_parse_2_lag.h"
+#include "cmd_parse_2_port.h"
+#include "cmd_parse_2_stp.h"
+#include "cmd_parse_2_vlan.h"
+#include "cmd_parse_stp.h"
 
 #pragma codeseg BANK2
 #pragma constseg BANK2
 
-void cmd_parse_bw(void)
-{
-	if (cmd_words_len < 3) // Check for at least 3 arguments
-		goto err;
-
-	if (cmd_arg_port_separator(cmd_words_b[2]) == 0)
-		goto err;
-
-	uint8_t port = atoi_results_u8;
-
-	if (cmd_compare(1, "status")) {
-		bandwidth_status(port);
-		return;
-	}
-
-	if (cmd_words_len < 4) // Check for at least 4 arguments
-		goto err;
-
-	// Ensure first argument is only `in` or `out`.
-	__bit is_in = cmd_compare(1, "in") != 0;
-	if (!(is_in || cmd_compare(1, "out")))
-		goto err;
-
-	if (cmd_compare(3, "drop")) {
-		if (is_in) {
-			bandwidth_ingress_drop(port);
-			return;
-		}
-		goto err;
-	}
-
-	if (cmd_compare(3, "fc")) {
-		if (is_in) {
-			bandwidth_ingress_fc(port);
-			return;
-		}
-		goto err;
-	}
-
-	if (cmd_compare(3, "off")) {
-		if (is_in) {
-			bandwidth_ingress_disable(port);
-		} else  {
-			bandwidth_egress_disable(port);
-		}
-		return;
-	}
-
-	__xdata uint32_t bw = 0;
-	uint8_t hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size == 0 || hex_size > 4)
-		goto err;
-
-	uint8_t i = 0;
-	do {
-		hex_size--;
-		*(((uint8_t *) &bw) + hex_size) = hexvalue[i++];
-	} while (hex_size);
-
-	if (bw < 16)
-		goto err;
-
-	if (is_in) {
-		bandwidth_ingress_set(port, bw);
-	} else {
-		bandwidth_egress_set(port, bw);
-	}
-	return;
-
-err:
-	cmd_error("bw [in|out|status] <port> [<hexvalue>|off|drop|fc]\n");
-}
-
-void cmd_parse_dns(void) __banked __reentrant
-{
-	__xdata uint8_t *s;
-	uint8_t n;
-
-	if (cmd_words_len < 2) {
-		dns_show();
-		return;
-	}
-	if (cmd_compare(1, "server") && cmd_words_len >= 3 && parse_ip(cmd_words_b[2])) {
-		memcpy(dns_state.server[0], ip, 4);
-		memset(dns_state.server[1], 0, 4);
-		if (cmd_words_len >= 4) {
-			if (!parse_ip(cmd_words_b[3]))
-				goto err;
-			memcpy(dns_state.server[1], ip, 4);
-		}
-		return;
-	}
-	if (cmd_compare(1, "lookup") && cmd_words_len >= 3) {
-		if (dns_state.status == DNS_PENDING) {
-			print_string("DNS: a lookup is already running\n");
-			return;
-		}
-		s = &cmd_buffer[cmd_words_b[2]];
-		for (n = 0; s[n] && s[n] != ' '; n++) {
-			if (n == DNS_NAME_LEN - 1)
-				goto err;
-			dns_state.name[n] = s[n];
-		}
-		dns_state.name[n] = 0;
-		dns_state.verbose = 1;
-		dns_lookup();
-		if (dns_state.status == DNS_DONE) {
-			print_ip(dns_state.addr);
-			write_char('\n');
-		}
-		return;
-	}
-err:
-	err_status = ERR_INVALID_ARGUMENT;
-	print_string("Error: dns [server <ip> [<ip>]|lookup <name>]\n");
-}
-
+extern __xdata struct dhcp_state dhcp_state;
 extern __code const struct machine machine;
+extern __xdata struct flash_region_t flash_region;
+extern __xdata bool lldp_enabled;
+extern __xdata uint16_t management_vlan;
+extern __xdata char passwd[21];
+extern __xdata uint8_t sfr_data[4];
+extern __xdata uint16_t session_timeout;
+extern __code const uint8_t * __code const hex;
+
+__xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
+__xdata uint16_t vlan_ptr;
 
 static inline uint8_t isnumber(uint8_t l)
 {
@@ -210,8 +112,6 @@ void cmd_parse_factory_reset(void)
 	flash_default_config();
 	reset_chip();
 }
-
-extern __xdata struct flash_region_t flash_region;
 
 void cmd_parse_flash(void)
 {
@@ -354,7 +254,7 @@ void cmd_parse_hostname(void)
 			uint8_t c = *hp++;
 			if (c == NUL || c == '\r' || c == '\n')
 				break;
-			*dst++ = cmd_name_char(c);
+			*dst++ = name_char(c);
 		}
 		*dst = NUL;
 	} else {
@@ -368,10 +268,8 @@ void cmd_parse_igmp(void)
 		igmp_enable();
 	else if (cmd_compare(1, "off"))
 		igmp_setup();
-	else if (cmd_compare(1, "show"))
-		igmp_show();
 	else {
-		cmd_error("igmp on|off|show\n");
+		cmd_error("igmp on|off\n");
 	}
 }
 
@@ -443,8 +341,6 @@ err:
 	cmd_error("ingress [p]<u/t/a>...\n");
 }
 
-extern __xdata struct dhcp_state dhcp_state;
-
 void cmd_parse_ip(void)
 {
 	if (cmd_compare(1, "dhcp")) {
@@ -476,64 +372,6 @@ void cmd_parse_ip(void)
 	}
 }
 
-void cmd_parse_isolate(void)
-{
-	uint16_t members = 0;
-
-	if (cmd_words_len < 3)
-		goto err;
-
-	print_string("\nISOLATE ");
-
-	if (cmd_arg_port_separator(cmd_words_b[1]) == 0)
-		goto err;
-	uint8_t port_configured = atoi_results_u8;
-
-	print_byte(port_configured); write_char('\n');
-
-	if (cmd_compare(2, "show")) {
-		members = port_isolation_get(port_configured);
-		for (uint8_t i = 0; i < 10; i++) {
-			if (members & 1) {
-				print_phys_port(i);
-				write_char(' ');
-			}
-			members >>= 1;
-		}
-		return;
-    }
-
-	if (cmd_compare(2, "off")) {
-		for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++)
-			members |= ((uint16_t)1) << i;
-		members |= PMASK_CPU; // CPU-port
-		port_isolate(port_configured, members);
-		return;
-	}
-
-	uint8_t w = 2;
-	while (w < cmd_words_len) {
-		if (cmd_arg_port_cpu_separator(cmd_words_b[w++]) == 0)
-			goto err;
-		uint8_t port = atoi_results_u8;
-		members |= ((uint16_t)1) << port;
-	}
-
-	port_isolate(port_configured, members);
-	return;
-
-err:
-	cmd_error("isolate <port> [show|off] [port]...\n");
-}
-
-void cmd_parse_l2(void)
-{
-	if (cmd_compare(1, "forget"))
-		port_l2_forget();
-	else
-		port_l2_learned();
-}
-
 void cmd_parse_lacp(void)
 {
 	if (cmd_compare(1, "show"))
@@ -544,9 +382,7 @@ void cmd_parse_lacp(void)
 		cmd_error("lacp (show | off); a group starts LACP with: lag <1-4> lacp <port>...\n");
 }
 
-extern volatile __xdata uint8_t sfr_data[4];
-
-void cmd_parse_lag(void)
+void cmd_parse_lag__(void)
 {
 	__xdata uint8_t group;
 	__xdata uint16_t members = 0;
@@ -667,26 +503,6 @@ void cmd_parse_leds(void)
 	leds_dump();
 }
 
-extern __xdata bool lldp_enabled;
-
-void cmd_parse_lldp(void)
-{
-	if (cmd_compare(1, "on")) {
-		print_string("LLDP enabled\n");
-		lldp_enabled = 1;
-		trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_TRAP);
-	} else if (cmd_compare(1, "off")) {
-		print_string("LLDP disabled\n");
-		if (lldp_enabled)
-			lldp_shutdown(lldp_logical_port_status);
-		lldp_enabled = 0;
-		trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_FORWARD);
-	} else {
-		cmd_error("Usage: lldp on|off\n");
-	}
-}
-
-extern __xdata uint16_t management_vlan;
 
 // Sets the management MAC from a "mac <aa:bb:cc:dd:ee:ff>" command (or prints
 // the current one with a bare "mac"). Refuses blank/multicast/all-zero-OUI
@@ -725,79 +541,6 @@ void cmd_parse_mac(void)
 	print_mac(uip_ethaddr.addr);
 	write_char('\n');
 	print_string("Save the startup config to keep it across reboots\n");
-}
-
-extern volatile __xdata uint8_t sfr_data[4];
-
-void cmd_parse_mirror(void)
-{
-	__xdata uint8_t mirroring_port = 0;
-	__xdata uint16_t rx_pmask = 0;
-	__xdata uint16_t tx_pmask = 0;
-
-	if (cmd_compare(1, "status")) {
-		reg_read_m(RTL837x_MIRROR_CTRL);
-		uint8_t mPort = sfr_data[3];
-		if (mPort & 1) {
-			print_string("Enabled: ");
-		} else {
-			print_string("NOT Enabled: ");
-		}
-		print_string("Mirroring port: ");
-		print_phys_port(mPort >> 1);
-		reg_read_m(RTL837x_MIRROR_CONF);
-		uint16_t m = sfr_data[0];
-		m = (m << 8) | sfr_data[1];
-		print_string(", Port mask RX: ");
-		print_short(m);
-		m = sfr_data[2];
-		m = (m << 8) | sfr_data[3];
-		print_string(", Port mask TX: ");
-		print_short(m);
-		write_char('\n');
-		return;
-	} else if (cmd_compare(1, "off")) {
-		port_mirror_del();
-		return;
-	}
-
-	if (cmd_words_len < 2)
-		goto err;
-
-	// The first argument is the mirroring (monitor) port
-	uint8_t ret = cmd_arg_port_separator(cmd_words_b[1]);
-	if (ret == 0)
-		goto err;
-	mirroring_port = atoi_results_u8;
-
-	uint8_t w = 2;
-	uint8_t port;
-	while (w < cmd_words_len) {
-		uint8_t idx = cmd_words_b[w++];
-		ret = cmd_arg_port(idx);
-		if (ret == 0)
-			goto err;
-
-		idx += ret;
-		port = atoi_results_u8;
-
-		ret = cmd_buffer[idx];
-		if (ret == 't' || ret == 'r')
-			idx++;
-		if (!cmd_is_space_or_nul(idx))
-			goto err;
-		uint16_t pmask = ((uint16_t)1) << port;
-		if (ret != 't')
-			rx_pmask |= pmask;
-		if (ret != 'r')
-			tx_pmask |= pmask;
-	}
-	port_mirror_set(mirroring_port, rx_pmask, tx_pmask);
-	return;
-
-err:
-	cmd_error("Port/command missing: mirror [status/off/<mirroring port> [port][t/r]]...\n");
-	return;
 }
 
 void cmd_parse_mtu(void)
@@ -853,52 +596,6 @@ void cmd_parse_netmask(void)
 	write_char('\n');
 }
 
-static uint8_t ntp_cli_server(void) __reentrant
-{
-	__xdata uint8_t *s = &cmd_buffer[cmd_words_b[2]];
-	uint8_t n;
-
-	for (n = 0; s[n] && s[n] != ' '; n++)
-		if (n == DNS_NAME_LEN - 1)
-			return 0;
-	memcpy(ntp_state.server, s, n);
-	ntp_state.server[n] = 0;
-	return n;
-}
-
-
-static uint8_t ntp_cli_timezone(void) __reentrant
-{
-	__xdata uint8_t *s = &cmd_buffer[cmd_words_b[2]];
-	uint8_t neg = 0, h = 0, m = 0, n = 0;
-	uint16_t v;
-
-	if (*s == '+' || *s == '-')
-		neg = *s++ == '-';
-	while (*s >= '0' && *s <= '9') {
-		h = h * 10 + (*s++ - '0');
-		if (++n > 2)
-			return 0;
-	}
-	if (!n)
-		return 0;
-	if (*s == ':') {
-		s++;
-		if (s[0] < '0' || s[0] > '9' || s[1] < '0' || s[1] > '9')
-			return 0;
-		m = (s[0] - '0') * 10 + s[1] - '0';
-		s += 2;
-	}
-	if ((*s && *s != ' ') || (m && m != 30 && m != 45))
-		return 0;
-	v = (uint16_t)h * 60 + m;
-	if (v > (neg ? 720 : 840))
-		return 0;
-	ntp_state.offset = neg ? -(int16_t)v : (int16_t)v;
-	return 1;
-}
-
-
 void cmd_parse_ntp(void) __banked __reentrant
 {
 	if (cmd_compare(0, "time")) {
@@ -919,24 +616,25 @@ void cmd_parse_ntp(void) __banked __reentrant
 	}
 	if (cmd_words_len < 3)
 		goto err;
-	if (cmd_compare(1, "server")) {
+	/*if (cmd_compare(1, "server")) {
 		if (!ntp_cli_server())
 			goto err;
 		if (ntp_state.enabled)
 			ntp_start();
 		return;
-	}
+	}*/
 	if (cmd_compare(1, "interval")) {
 		if (!atoi_short(cmd_words_b[2]) || !atoi_results_short || atoi_results_short > 1440)
 			goto err;
 		ntp_state.interval = atoi_results_short;
 		return;
 	}
+	/*
 	if (cmd_compare(1, "timezone")) {
 		if (!ntp_cli_timezone())
 			goto err;
 		return;
-	}
+	}*/
 	if (cmd_compare(1, "dst")) {
 		if (cmd_compare(2, "off"))
 			ntp_state.dst = NTP_DST_OFF;
@@ -953,7 +651,7 @@ err:
 	print_string("Error: ntp [on|off|server <name>|interval <1-1440>|timezone <+hh:mm>|dst off|eu|us]\n");
 }
 
-extern __xdata char passwd[21];
+
 
 void cmd_parse_passwd(void)
 {
@@ -975,30 +673,26 @@ void cmd_parse_passwd(void)
 	cmd_error("Missing password\n");
 }
 
-void cmd_parse_phyget(void)
-{
+void cmd_parse_phyget(void) {
 	__xdata uint8_t phy_id, dev_id, hex_size;
 	__xdata uint16_t reg;
 
-	if (cmd_words_len != 4) {
-		goto err;
-	}
+	if (cmd_words_len != 4)
+		return;
 
-	if (!atoi_byte(cmd_words_b[1])) {
-		goto err;
-	}
+	if (!atoi_byte(cmd_words_b[2]))
+		return;
 	phy_id = atoi_results_u8;
 
 
-	if (!atoi_byte(cmd_words_b[2])) {
-		goto err;
-	}
+	if (!atoi_byte(cmd_words_b[3]))
+		return;
 	dev_id = atoi_results_u8;
 
-	hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size == 0 || hex_size > 2) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[4]);
+	if (hex_size == 0 || hex_size > 2)
+		return;
+
 	reg = hexvalue[0];
 	if (hex_size == 2) {
 		reg <<= 8;
@@ -1016,47 +710,38 @@ void cmd_parse_phyget(void)
 	phy_read(phy_id, dev_id, reg);
 	print_phy_data();
 	write_char('\n');
-	return;
-
-err:
-	cmd_error("phyget <phy-id> <dev-id> <hex:reg>\n");
-	return;
 }
-
-void cmd_parse_physet(void)
-{
+void cmd_parse_physet(void) {
 	__xdata uint8_t phy_id, dev_id, hex_size;
 	__xdata uint16_t reg, val;
 
-	if (cmd_words_len != 5) {
-		goto err;
-	}
+	if (cmd_words_len != 6)
+		return;
 
-	if (!atoi_byte(cmd_words_b[1])) {
-		goto err;
-	}
+	if (!atoi_byte(cmd_words_b[2]))
+		return;
+
 	phy_id = atoi_results_u8;
 
+	if (!atoi_byte(cmd_words_b[3]))
+		return;
 
-	if (!atoi_byte(cmd_words_b[2])) {
-		goto err;
-	}
 	dev_id = atoi_results_u8;
 
-	hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size == 0 || hex_size > 2) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[4]);
+	if (hex_size == 0 || hex_size > 2)
+		return;
+
 	reg = hexvalue[0];
 	if (hex_size == 2) {
 		reg <<= 8;
 		reg |= hexvalue[1];
 	}
 
-	hex_size = atoi_hex(cmd_words_b[4]);
-	if (hex_size == 0 || hex_size > 2) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[5]);
+	if (hex_size == 0 || hex_size > 2)
+		return;
+
 	val = hexvalue[0];
 	if (hex_size == 2) {
 		val <<= 8;
@@ -1075,19 +760,11 @@ void cmd_parse_physet(void)
 
 	print_short(val);
 	write_char('\n');
-	return;
-
-err:
-	cmd_error("physet <phy-id> <dev-id> <hex:reg> <hex:val>\n");
-	return;
 }
-
-extern __code const struct machine machine;
-extern __xdata bool lldp_enabled;
 
 __xdata char port_names[9][PORT_NAME_SIZE];
 
-void cmd_parse_port(void)
+void cmd_parse_port__(void)
 {
 	if (cmd_words_len < 3) {
 		cmd_error("\nUsage:" \
@@ -1120,7 +797,7 @@ void cmd_parse_port(void)
 	} else if (cmd_compare(2, "name")) {
 		uint8_t i = 0;
 		while ( cmd_words_len > 3 && (i < PORT_NAME_SIZE-1) && (cmd_buffer[cmd_words_b[3] + i] != NUL) ) {
-			port_names[phy_settings.port][i] = cmd_name_char(cmd_buffer[cmd_words_b[3] + i]);
+			port_names[phy_settings.port][i] = name_char(cmd_buffer[cmd_words_b[3] + i]);
 			i++;
 		}
 		port_names[phy_settings.port][i] = NUL;
@@ -1143,7 +820,7 @@ void cmd_parse_port(void)
 		if (cmd_words_len > 3 && cmd_compare(3, "show"))
 			cabletest_show();
 		else
-			cabletest_run();
+			cabletest_run(phy_settings.port);
 	} else if (cmd_compare(2, "10m")) {
 		print_string(" 10M\n");
 		phy_settings.speed = PHY_SPEED_10M;
@@ -1214,17 +891,14 @@ void cmd_parse_pvid(void)
 	}
 }
 
-void cmd_parse_regget(void)
-{
-	if (cmd_words_len != 2) {
-		goto err;
-	}
+void cmd_parse_regget(void) {
+	if (cmd_words_len != 3)
+		return;
 
-	uint8_t hex_size = atoi_hex(cmd_words_b[1]);
+	uint8_t hex_size = atoi_hex(cmd_words_b[2]);
 
-	if (hex_size == 0 || hex_size > 2) {
-		goto err;
-	}
+	if (hex_size == 0 || hex_size > 2)
+		return;
 
 	uint16_t reg = hexvalue[0];
 	if (hex_size == 2) {
@@ -1239,25 +913,16 @@ void cmd_parse_regget(void)
 	reg_read_m(reg);
 	print_sfr_data();
 	write_char('\n');
-	return;
-
-err:
-	cmd_error("regget <hexvalue>\n\tlike: regget 0BB0 or regget 0c");
-	return;
 }
-
-extern volatile __xdata uint8_t sfr_data[4];
 
 void cmd_parse_regset(void)
 {
-	if (cmd_words_len != 3) {
-		goto err;
-	}
+	if (cmd_words_len != 4)
+		return;
 
-	uint8_t hex_size = atoi_hex(cmd_words_b[1]);
-	if (hex_size == 0 || hex_size > 2) {
-		goto err;
-	}
+	uint8_t hex_size = atoi_hex(cmd_words_b[2]);
+	if (hex_size == 0 || hex_size > 2)
+		return;
 
 	uint16_t reg = hexvalue[0];
 	if (hex_size == 2) {
@@ -1265,10 +930,9 @@ void cmd_parse_regset(void)
 		reg |= hexvalue[1];
 	}
 
-	hex_size = atoi_hex(cmd_words_b[2]);
-	if (hex_size == 0 || hex_size > 4) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[3]);
+	if (hex_size == 0 || hex_size > 4)
+		return;
 
 	// zero sfr memory data
 	sfr_set_zero();
@@ -1287,10 +951,6 @@ void cmd_parse_regset(void)
 	print_string(": VAL: ");
 	print_sfr_data();
 	write_char('\n');
-	return;
-
-err:
-	cmd_error("regset <hexvalue> <hexvalue>\n\tlike regset 0b abcd1234.");
 }
 
 void cmd_parse_reset(void)
@@ -1298,8 +958,6 @@ void cmd_parse_reset(void)
 	print_string("\nRESET\n\n");
 	reset_chip();
 }
-
-extern volatile __xdata uint8_t sfr_data[4];
 
 void cmd_parse_rnd(void)
 {
@@ -1326,25 +984,22 @@ void cmd_parse_sdsget(void)
 {
 	__xdata uint8_t sds_id, page, reg, hex_size;
 
-	if (cmd_words_len != 4) {
-		goto err;
-	}
+	if (cmd_words_len != 5)
+		return;
 
-	if (!atoi_byte(cmd_words_b[1])) {
-		goto err;
-	}
+	if (!atoi_byte(cmd_words_b[2]))
+		return;
+
 	sds_id = atoi_results_u8;
 
-	hex_size = atoi_hex(cmd_words_b[2]);
-	if (hex_size != 1) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[3]);
+	if (hex_size != 1)
+		return;
 	page = hexvalue[0];
 
-	hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size != 1) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[4]);
+	if (hex_size != 1)
+		return;
 	reg = hexvalue[0];
 
 	print_string("SDSGET: ");
@@ -1358,11 +1013,6 @@ void cmd_parse_sdsget(void)
 	sds_read(sds_id, page, reg);
 	print_phy_data();
 	write_char('\n');
-	return;
-
-err:
-	cmd_error("sdsget <sds-id> <hex:page> <hex:reg>\n");
-	return;
 }
 
 void cmd_parse_sdsset(void)
@@ -1370,31 +1020,29 @@ void cmd_parse_sdsset(void)
 	__xdata uint8_t sds_id, page, reg, hex_size;
 	__xdata uint16_t val;
 
-	if (cmd_words_len != 5) {
-		goto err;
-	}
+	if (cmd_words_len != 6)
+		return;
 
-	if (!atoi_byte(cmd_words_b[1])) {
-		goto err;
-	}
+	if (!atoi_byte(cmd_words_b[2]))
+		return;
+
 	sds_id = atoi_results_u8;
 
-	hex_size = atoi_hex(cmd_words_b[2]);
-	if (hex_size != 1) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[3]);
+	if (hex_size != 1)
+		return;
+
 	page = hexvalue[0];
 
-	hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size != 1) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[4]);
+	if (hex_size != 1)
+		return;
 	reg = hexvalue[0];
 
-	hex_size = atoi_hex(cmd_words_b[4]);
-	if (hex_size == 0 || hex_size > 2) {
-		goto err;
-	}
+	hex_size = atoi_hex(cmd_words_b[5]);
+	if (hex_size == 0 || hex_size > 2)
+		return;
+
 	val = hexvalue[0];
 	if (hex_size == 2) {
 		val <<= 8;
@@ -1413,14 +1061,7 @@ void cmd_parse_sdsset(void)
 
 	print_short(val);
 	write_char('\n');
-	return;
-
-err:
-	cmd_error("sdsset <sds-id> <hex:page> <hex:reg> <hex:val>\n");
-	return;
 }
-
-extern __xdata uint16_t session_timeout;
 
 void cmd_parse_session(void)
 {
@@ -1439,8 +1080,6 @@ void cmd_parse_session(void)
 	itoa_short(session_timeout);
 	print_string(" s\n");
 }
-
-extern __code const struct machine machine;
 
 bool sfp_print_measurements(uint8_t sfp)
 {
@@ -1685,8 +1324,6 @@ void cmd_parse_temp(void)
 	print_temperature(RTL837X_TM_RESULT_POWERON);
 }
 
-extern __code const struct machine machine;
-
 // Show software version
 void print_sw_version(void) __banked {
 	print_string("Software version: " VERSION_SW);
@@ -1703,13 +1340,6 @@ void cmd_parse_version(void)
 	print_sw_version();
 }
 
-extern __code const uint8_t * __code const hex;
-extern __xdata struct dhcp_state dhcp_state;
-extern __xdata uint16_t management_vlan;
-
-__xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
-__xdata uint16_t vlan_ptr;
-
 static inline uint8_t isletter(uint8_t l)
 {
 	// return (l >= 'a' && l <= 'z') || (l >= 'A' && l <= 'Z');
@@ -1720,7 +1350,7 @@ static inline uint8_t isletter(uint8_t l)
 	return (l <= ('z'-'a'));
 }
 
-void cmd_parse_vlan(void)
+void cmd_parse_vlan__(void)
 {
 	vlan_settings.vlan = 0;
 	vlan_settings.members = 0;
@@ -1777,7 +1407,7 @@ void cmd_parse_vlan(void)
 				*vlan_str++ = hex[(vlan_settings.vlan >> 4) & 0xf] ;
 				*vlan_str++ = hex[vlan_settings.vlan & 0xf];
 				while(!cmd_is_space_or_nul(pos)) {
-					uint8_t c = cmd_name_char(cmd_buffer[pos++]);
+					uint8_t c = name_char(cmd_buffer[pos++]);
 					write_char(c);
 					*vlan_str++ = c;
 				}
@@ -1822,4 +1452,128 @@ void cmd_parse_vlan(void)
 	return;
 err:
 	cmd_error("vlan (<vlan-id>|show) [port][t]...\n");
+}
+
+
+/* New parsers -- delete all above here when finished */
+
+void cmd_parse_debug(void) {
+	if (cmd_words_len < 2)
+		return;
+
+	if (cmd_compare(1, "dns")) {
+		cmd_parse_debug_dns();
+	} else if (cmd_compare(1, "leds")) {
+		cmd_parse_debug_leds();
+	} else if (cmd_compare(1, "flash")) {
+		cmd_parse_debug_flash();
+	} else if (cmd_compare(1, "gpio")) {
+		cmd_parse_debug_gpio();
+	} else if (cmd_compare(1, "phyget")) {
+		cmd_parse_debug_phyget();
+	} else if (cmd_compare(1, "physet")) {
+		cmd_parse_debug_physet();
+	} else if (cmd_compare(1, "regget")) {
+		cmd_parse_debug_regget();
+	} else if (cmd_compare(1, "regset")) {
+		cmd_parse_debug_regset();
+	} else if (cmd_compare(1, "rnd")) {
+		cmd_parse_debug_rnd();
+	} else if (cmd_compare(1, "sds")) {
+		cmd_parse_debug_sds();
+	} else if (cmd_compare(1, "sdsget")) {
+		cmd_parse_debug_sdsget();
+	} else if (cmd_compare(1, "sdsset")) {
+		cmd_parse_debug_sdsset();
+	}
+}
+
+void cmd_parse_feature(void) {
+	if (cmd_words_len < 2)
+		return;
+	if (cmd_compare(1, "igmp")) {
+		cmd_parse_feature_igmp();
+	} else if (cmd_compare(1, "lldp")) {
+		cmd_parse_feature_lldp();
+	} else if (cmd_compare(1, "stp")) {
+		cmd_parse_feature_stp();
+	}
+}
+
+void cmd_parse_lag(void) {
+	if (cmd_words_len < 3)
+		return;
+
+	if (atoi_byte(cmd_words_b[1]) != 1 || atoi_results_u8 > 4 || atoi_results_u8 < 1)
+		return;
+
+	cmd_parse_lag_NUMBER();
+}
+void cmd_parse_help(void) {
+	cmd_error("Sorry, there is no help at the moment.\n");
+}
+void cmd_parse_port(void) {
+	if (cmd_words_len < 2)
+		return;
+
+	if (cmd_arg_port_separator(cmd_words_b[1]) == 0)
+		return;
+	//ROB TODO : port validation here, within the valid range of ports etc
+
+	cmd_parse_port_NUMBER();
+}
+
+void cmd_parse_stp(void) {
+	cmd_parse_stp__();
+}
+void cmd_parse_system(void) {
+	if (cmd_words_len < 2)
+		return;
+
+	if (cmd_compare(1, "dns")) {
+		cmd_parse_system_dns();
+	} else if (cmd_compare(1, "dst")) {
+		cmd_parse_system_dst();
+	} else if (cmd_compare(1, "factory-reset")) {
+		cmd_parse_system_factory_reset();
+	} else if (cmd_compare(1, "hostname")) {
+		cmd_parse_system_hostname();
+	} else if (cmd_compare(1, "ip")) {
+		cmd_parse_system_ip();
+	} else if (cmd_compare(1, "mac")) {
+		cmd_parse_system_mac();
+	} else if (cmd_compare(1, "mac-table")) {
+		cmd_parse_system_mac_table();
+	} else if (cmd_compare(1, "mgmt-vlan")) {
+		cmd_parse_system_mgmt_vlan();
+	} else if (cmd_compare(1, "ntp")) {
+		cmd_parse_system_ntp();
+	} else if (cmd_compare(1, "passwd")) {
+		cmd_parse_system_passwd();
+	} else if (cmd_compare(1, "reboot")) {
+		cmd_parse_system_reboot();
+	} else if (cmd_compare(1, "session-timeout")) {
+		cmd_parse_system_session_timeout();
+	} else if (cmd_compare(1, "syslog")) {
+		cmd_parse_system_syslog();
+	}
+}
+// vlan 1 <xxxx>
+void cmd_parse_vlan(void) {
+	if (cmd_words_len < 2)
+		return;
+
+	vlan_settings.vlan = 0;
+	vlan_settings.members = 0;
+	vlan_settings.tagged = 0;
+
+	if (atoi_short(cmd_words_b[1]) == 0)
+		return;
+
+	if (atoi_results_short > 4094 || atoi_results_short == 0)
+		return;
+
+	vlan_settings.vlan = atoi_results_short;
+
+	cmd_parse_vlan_NUMBER();
 }
