@@ -42,7 +42,8 @@ static bool passwd_plain_matches(__xdata const uint8_t *uri_str_p)
 				// SDCC uses SWAP for the four-bit rotation.
 				u = (u << 4) | (u >> 4);
 				uint8_t digit = *uri_str_p++;
-				u |= digit <= '9' ? digit - '0' : digit - 'A' + 10;
+				// | 0x20 folds 'A'-'F' onto 'a'-'f'; both cases are valid
+				u |= digit <= '9' ? digit - '0' : (digit | 0x20) - 'a' + 10;
 			}
 		} else if (u == '+') {
 			u = ' ';
