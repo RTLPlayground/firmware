@@ -4940,14 +4940,23 @@ $("sy-pwapply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
+var syHist = [], syIdx = 0, syDraft = "";
 $("sy-send").addEventListener("click", sysConsole);
 $("sy-cmd").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") sysConsole()
+    if (e.key === "Enter") return sysConsole();
+    var d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0, n = syIdx + d;
+    if (!d) return;
+    e.preventDefault();
+    if (n < 0 || n > syHist.length) return;
+    if (syIdx === syHist.length) syDraft = this.value;
+    this.value = (syIdx = n) < syHist.length ? syHist[n] : syDraft;
 });
 
 function sysConsole() {
     var c = $("sy-cmd").value.trim();
     if (!c) return;
+    if (syHist[syHist.length - 1] !== c) syHist.push(c);
+    syIdx = syHist.length;
     var out = $("sy-cout");
     api("/cmd", {
         method: "POST",
@@ -5543,9 +5552,11 @@ window.addEventListener("hashchange", function() {
     pollInfo().catch(function() {});
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
-        if (x && x.split(/\r?\n/).some(function(l) {
-                return isConfCmd(l.trim())
-            })) setDirty(true);
+        syHist = x.split(/\r?\n/).map(function(l) {
+            return l.trim()
+        }).filter(Boolean);
+        syIdx = syHist.length;
+        if (syHist.some(isConfCmd)) setDirty(true);
     }).catch(function() {});
     showTab(id);
 })();
