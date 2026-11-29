@@ -24,9 +24,9 @@ __code const struct machine machine = {
 			LEDS_2G5 | LEDS_LINK, // White LEDs
 			0,
 			0
-		}, { /* SFP: Single LED */
-			LEDS_10G | LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-			0,
+		}, { /* SFP LEDs */
+			LEDS_10G | LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT, // Blue LED
+			LEDS_10G | LEDS_LINK, // White LED
 			0,
 			0
 		}
