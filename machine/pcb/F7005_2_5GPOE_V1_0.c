@@ -49,44 +49,37 @@ __code const struct machine machine = {
 	.flash_sio = 1,			// T25S40, not readable in DIO mode
 	.high_leds = { .mux = LED_27 | LED_28_SYS | LED_29, .enable = LED_28_SYS | LED_29 },
 	.port_led_set = { 0, 0, 0, 1, 0, 0, 0, 0, 1},
-	/* Ports 1-4 RJ45 use set 0, ports 5-6 SFP use set 1
-	 * Ports 1-4: Green: 2.5GBit, Amber: 10/100/1000MBit
-	 * Ports 5-6: Green: 100MBit-10GBit
+	/* Ports 1-4 (RJ45) use LED set 0, ports 5-6 (SFP+) use set 1.
+	 * RJ45: green = 2.5G, yellow = 10M/100M/1G.
+	 * SFP+: one lamp per cage, on for a link at any speed.
 	 */
 	.led_sets = {
-			{
-				LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-				LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-				0,
-				LEDS_2G5 | LEDS_LINK | LEDS_ACT
-			},
-			{
-				LEDS_10G | LEDS_5G | LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-				LEDS_10G | LEDS_LINK,
-				0,
-				LEDS_COL | LEDS_DUPLEX
-			},
-			{
-				LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-				LEDS_2G5 | LEDS_1G | LEDS_LINK,
-				LEDS_5G | LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-				LEDS_10G | LEDS_LINK | LEDS_ACT
-			},
-			{
-				LEDS_TX,
-				LEDS_RX,
-				LEDS_10G | LEDS_TWO_PAIR_5G | LEDS_5G | LEDS_TWO_PAIR_2G5 |
-					LEDS_2G5 | LEDS_TWO_PAIR_1G | LEDS_1G | LEDS_500M | LEDS_100M | LEDS_10M | LEDS_ACT,
-				LEDS_10G | LEDS_TWO_PAIR_5G | LEDS_5G | LEDS_TWO_PAIR_2G5 |
-					LEDS_2G5 | LEDS_TWO_PAIR_1G | LEDS_1G | LEDS_500M | LEDS_100M | LEDS_10M | LEDS_LINK
-			},
-	 },
+		{ /* RJ45 ports 1-4 */
+			/* LEDID0 - 2.5G link and activity */
+			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
+			/* LEDID1 - 10M/100M/1G link and activity */
+			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
+			/* LEDID2 - not used */
+			0,
+			/* LEDID3 - 2.5G link and activity */
+			LEDS_2G5 | LEDS_LINK | LEDS_ACT
+		}, { /* SFP+ cages 5-6, one lamp per cage */
+			/* LEDID0 - link and activity at any speed */
+			LEDS_10G | LEDS_5G | LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
+			/* LEDID1 - 10G link */
+			LEDS_10G | LEDS_LINK,
+			/* LEDID2 - not used */
+			0,
+			/* LEDID3 - collision and duplex, not used */
+			LEDS_COL | LEDS_DUPLEX
+		},
+	},
 	.led_mux_custom = 1,
 	.led_mux = {
-				0x0c, 0x0d, 0x0e, 0x10, 0x11, 0x12, 0x14, 0x3f, 0x15, 0x16,
-				0x18, 0x0e, 0x19, 0x11, 0x12, 0x1a, 0x15, 0x16, 0x1c, 0x19,
-				0x1a, 0x1d, 0x1d, 0x1e, 0x1e, 0x20, 0x21, 0x22
-		},
+		0x0c, 0x0d, 0x0e, 0x10, 0x11, 0x12, 0x14, 0x3f, 0x15, 0x16,
+		0x18, 0x0e, 0x19, 0x11, 0x12, 0x1a, 0x15, 0x16, 0x1c, 0x19,
+		0x1a, 0x1d, 0x1d, 0x1e, 0x1e, 0x20, 0x21, 0x22
+	},
 	};
 
 MACHINE_CUSTOM_INIT(
