@@ -18,7 +18,7 @@
 | `port 1 off` | `port 1 down` |
 | `port 1 on` | `port 1 up` |
 | `port 1 duplex [full\|_else_]` | Remove this, included in speed |
-| `mtu show` | I think should included in `show port`, could do `show port mtu` if we really felt like it |
+| `mtu show` | `show port` |
 | `mtu 1 1500` | `port 1 mtu 1500` |
 | `syslog` | `show system syslog` |
 | `syslog [on\|off]` | `system syslog on\|off` |
@@ -36,7 +36,7 @@
 | `ntp dst [off\|eu\|us]` | `system dst …` |
 | `ip dhcp` | `system ip dhcp on` |
 | `ip 123.45.67.89` | `system ip static 123.45.67.89/24` |
-| `gw` | `show system ip gateway` |
+| `gw` | `show system ip` |
 | `gw 123.45.67.89` | `system ip gateway 123.45.67.89` |
 | `netmask` | removed and moved into ip command |
 | `netmask 123.45.67.89` | removed and moved into ip command |
