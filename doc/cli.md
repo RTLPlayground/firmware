@@ -72,6 +72,7 @@
 | `pvid <port> <vid>` | `port 1 pvid 3` |
 | `vlan 2 show` | `show vlan 2` |
 | `vlan 2 mgmt` | `system mgmt-vlan 2` |
+| show current mgmt VLAN | `show system mgmt-vlan`  |
 | `vlan 2 d` | `remove  vlan 2` |
 | `vlan 2 <name>` | `vlan 2 <name>` |
 | `vlan 2 <name> 1 2t 3` | `port 1 untagged 1; port 2 tagged 2; port 3 untagged 3` |
