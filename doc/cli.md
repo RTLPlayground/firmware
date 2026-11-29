@@ -101,7 +101,7 @@
 | `eee [on\|off] <port>` | `port <port> eee <speed>` (as below) and `remove port 1 eee` |
 | `eee status <port>` | `show eee` |
 | `eee on <port> [100m\|1g\|2g5]` | `port <port> eee <speed>` |
-| `bw [status] <port>` | `show bw <port>` |
+| `bw [status] <port>` | `show port <port> bw` |
 | `bw in 1 <hex value>` | `port 1 bw-in-max <hex>` |
 | `bw in 1 [drop\|fc]` | `port 1 bw-in-action [drop\|fc\|off]` or maybe add onto above as `port 1 bw-in <hex> [drop\|fc]`  or similiar |
 | `bw in 1 off` | `remove port 1 bw-in` |
