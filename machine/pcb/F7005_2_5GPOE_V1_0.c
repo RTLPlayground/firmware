@@ -49,19 +49,16 @@ __code const struct machine machine = {
 	.flash_sio = 1,			// T25S40, not readable in DIO mode
 	.high_leds = { .mux = LED_27 | LED_28_SYS | LED_29, .enable = LED_28_SYS | LED_29 },
 	.port_led_set = { 0, 0, 0, 1, 0, 0, 0, 0, 1},
-	/* Ports 1-4 (RJ45) use LED set 0, ports 5-6 (SFP+) use set 1.
-	 * RJ45: green = 2.5G, yellow = 10M/100M/1G.
-	 * SFP+: one lamp per cage, on for a link at any speed.
-	 */
+	/* Ports 1-4 (RJ45) use LED set 0, ports 5-6 (SFP+) use set 1. */
 	.led_sets = {
-		{ /* RJ45 ports 1-4 */
-			/* LEDID0 - 2.5G link and activity */
+		{ /* RJ45 ports 1-4: Green = 2.5G, Yellow = 1G and below */
+			/* LEDID0 - Green LED: 2.5G link and activity */
 			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-			/* LEDID1 - 10M/100M/1G link and activity */
+			/* LEDID1 - Yellow LED: 10M/100M/1G link and activity */
 			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
 			/* LEDID2 - not used */
 			0,
-			/* LEDID3 - 2.5G link and activity */
+			/* LEDID3 - Green LED: 2.5G link and activity */
 			LEDS_2G5 | LEDS_LINK | LEDS_ACT
 		}, { /* SFP+ cages 5-6, one lamp per cage */
 			/* LEDID0 - link and activity at any speed */
