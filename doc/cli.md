@@ -99,7 +99,7 @@
 | `rnd` | `debug rnd` |
 | `passwd <new password>` | `system passwd <pass>` |
 | `eee [on\|off] <port>` | `port <port> eee <speed>` (as below) and `remove port 1 eee` |
-| `eee status <port>` | `show eee <port>` |
+| `eee status <port>` | `show eee` |
 | `eee on <port> [100m\|1g\|2g5]` | `port <port> eee <speed>` |
 | `bw [status] <port>` | `show bw <port>` |
 | `bw in 1 <hex value>` | `port 1 bw-in-max <hex>` |
