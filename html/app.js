@@ -4941,9 +4941,17 @@ $("sy-pwapply").addEventListener("click", function() {
     });
 });
 var syHist = [], syIdx = 0, syDraft = "";
+// filled from the C sources by tools/cli_help.py
+var SY_HELP = "@CLI_HELP@", SY_WORDS = "@CLI_WORDS@";
 $("sy-send").addEventListener("click", sysConsole);
 $("sy-cmd").addEventListener("keydown", function(e) {
     if (e.key === "Enter") return sysConsole();
+    if (e.key === "Tab" || e.key === "?") {
+        e.preventDefault();
+        if (e.key === "Tab") syComplete(this);
+        else syHelp(this.value.trim().split(/\s+/)[0]);
+        return;
+    }
     var d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0, n = syIdx + d;
     if (!d) return;
     e.preventDefault();
@@ -4973,6 +4981,49 @@ function sysConsole() {
         out.textContent += "> " + c + "\n" + e + "\n"
     });
     $("sy-cmd").value = "";
+}
+
+function syOut(s) {
+    var out = $("sy-cout");
+    out.textContent += s + "\n";
+    out.scrollTop = out.scrollHeight;
+}
+
+function syHelp(w) {
+    var h = typeof SY_HELP === "object" ? SY_HELP : {},
+        t = w ? Object.keys(h).filter(function(k) {
+            return k.indexOf(w) === 0
+        }).map(function(k) {
+            return h[k]
+        }).join("\n") : Object.keys(h).join(" ");
+    if (t) syOut(t);
+}
+
+// words at position i: those under the word before if it has any; none after
+// another keyword; else (after a value like a port) the ones under no keyword
+function syWords(ws, i, prev) {
+    var lv = ws[i - 1] || {}, up = ws[i - 2] || {}, has = Object.prototype.hasOwnProperty;
+    if (has.call(lv, prev)) return lv[prev];
+    return Object.keys(up).some(function(g) {
+        return up[g].indexOf(prev) >= 0
+    }) ? [] : lv[""] || [];
+}
+
+// TAB: complete the last word, list the choices if several, else the help
+function syComplete(el) {
+    var p = el.value.replace(/^\s+/, "").split(/\s+/), i = p.length - 1, w = p[i],
+        ws = (typeof SY_WORDS === "object" ? SY_WORDS : {})[p[0]] || [],
+        c = (i ? syWords(ws, i, p[i - 1]) : Object.keys(typeof SY_HELP === "object" ? SY_HELP : {}))
+        .filter(function(k) {
+            return k.indexOf(w) === 0
+        }), s = c[0];
+    if (!c.length) return syHelp(p[0]);
+    c.forEach(function(k) {
+        while (k.indexOf(s)) s = s.slice(0, -1);
+    });
+    if (c.length === 1) s += " ";
+    if (s.length > w.length) el.value = el.value.slice(0, el.value.length - w.length) + s;
+    else syOut(c.join(" "));
 }
 $("sy-reboot").addEventListener("click", function() {
     confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
