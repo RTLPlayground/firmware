@@ -299,6 +299,7 @@ var LANG = {
         sy_console: "Console",
         sy_cmd: "CLI command...",
         sy_send: "Send",
+        sy_big: "Enlarge",
         sy_startup: "Startup configuration",
         sy_replayed: "replayed on every boot",
         sy_reload: "Reload from flash",
@@ -631,6 +632,7 @@ var LANG = {
         sy_console: "コンソール",
         sy_cmd: "CLI コマンド...",
         sy_send: "送信",
+        sy_big: "拡大",
         sy_startup: "起動設定",
         sy_replayed: "起動のたびに再実行されます",
         sy_reload: "フラッシュから再読み込み",
@@ -995,6 +997,7 @@ var LANG = {
         sy_console: "控制台",
         sy_cmd: "CLI 命令...",
         sy_send: "发送",
+        sy_big: "放大",
         sy_startup: "启动配置",
         sy_replayed: "每次启动时重新执行",
         sy_reload: "从 Flash 重新读取",
@@ -1326,6 +1329,7 @@ var LANG = {
         sy_console: "Consola",
         sy_cmd: "Comando de CLI...",
         sy_send: "Enviar",
+        sy_big: "Ampliar",
         sy_startup: "Configuración de inicio",
         sy_replayed: "reaplicada en cada arranque",
         sy_reload: "Recargar desde flash",
@@ -1773,6 +1777,7 @@ var LANG = {
         sy_console: "Console",
         sy_cmd: "Ligne de commande...",
         sy_send: "Envoyer",
+        sy_big: "Agrandir",
         sy_startup: "Configuration de démarrage",
         sy_replayed: "Rejouée à chaque redémarrage",
         sy_reload: "Recharger depuis la mémoire flash",
@@ -2162,6 +2167,7 @@ var LANG = {
         sy_console: "Konsole",
         sy_cmd: "CLI-Befehl...",
         sy_send: "Senden",
+        sy_big: "Vergrößern",
         sy_startup: "Startkonfiguration",
         sy_replayed: "wird bei jedem Start ausgeführt",
         sy_reload: "Aus dem Flash neu laden",
@@ -4944,6 +4950,10 @@ var syHist = [], syIdx = 0, syDraft = "";
 // filled from the C sources by tools/cli_help.py
 var SY_HELP = "@CLI_HELP@", SY_WORDS = "@CLI_WORDS@";
 $("sy-send").addEventListener("click", sysConsole);
+$("sy-big").addEventListener("click", function() {
+    var c = $("sy-concard");
+    if (c.classList.toggle("big")) c.scrollIntoView({block: "start"});
+});
 $("sy-cmd").addEventListener("keydown", function(e) {
     if (e.key === "Enter") return sysConsole();
     if (e.key === "Tab" || e.key === "?") {
