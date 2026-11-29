@@ -220,6 +220,11 @@
     "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
   },
   {
+    "machine": "MOKERLINK_2G05110GS_UPGRADED",
+    "friendly_name": "MokerLink 2G05110GS ROM+",
+    "pcb": "PCB_SWTG115AS_V2_0_16030"
+  },
+  {
     "machine": "MOKERLINK_POE_2G080110GS",
     "friendly_name": "MokerLink POE-2G080110GS",
     "pcb": "2M_PCB51_ML_V1_1__UNMANAGED"
