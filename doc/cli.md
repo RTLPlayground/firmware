@@ -7,7 +7,7 @@
 | `port 1 show` | `show port 1` |
 | `port 1 name <name>` | `port 1 name <name>` |
 | `port 1 lldp [block\|permit]` | `port 1 lldp [block\|permit]` |
-| `port 1 cabletest [show\|run]` | `debug cabletest run port 1 cabletest; show debug cabletest` |
+| `port 1 cabletest [show\|run]` | `debug cabletest 1; show debug cabletest` |
 | `port 1 10m [half\|full]` | `port 1 speed [10\|100m] [half\|full]` |
 | `port 1 100m [half\|full]` | `port 1 speed [10\|100m] [half\|full]` |
 | `port 1 10g` | `port 1 speed 10g` |
