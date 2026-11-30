@@ -21,15 +21,15 @@
 | `mtu show` | `show port` |
 | `mtu 1 1500` | `port 1 mtu 1500` |
 | `syslog` | `show system syslog` |
-| `syslog [on\|off]` | `system syslog on\|off` |
+| `syslog [on\|off]` | `feature syslog on\|off` |
 | `syslog ip <0.0.0.0>` | `system syslog server 1.2.3.4` |
 | `syslog port <514>` | `system syslog port 514` |
 | `dns server <0.0.0.0>` | `system dns server 1.1.1.` |
 | `dns lookup <record>` | `debug dns lookup 1.1.1.1` |
 | `time` | `show system time` |
 | `ntp` | `show system ntp` |
-| `ntp on` | `system ntp on` |
-| `ntp off` | `system ntp off` |
+| `ntp on` | `feature ntp on` |
+| `ntp off` | `feature ntp off` |
 | `ntp server` | `system ntp server 10.2.3.4` |
 | `ntp interval <600>` | `system ntp interval 600` |
 | `ntp timezone +02:30` | `system ntp timezone ` |
