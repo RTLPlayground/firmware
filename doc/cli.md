@@ -110,7 +110,7 @@
 | `storm <port> [bcast\|mcast\|ucast\|umcast] <value> [pps\|kbps]` | `port 1 storm [bcast\|mcast…] <val> [pps\|kbps]` |
 | `storm <port> [bcast\|mcast\|ucast\|umcast] off` | `remove port 1 storm [bcast\|mcast] …` |
 | `ingress [uta]` | Remove this, applies to all ports |
-| `ingress <list of ports and modes>` | `Port 1 ingress-filter [uta]` other option would be `port 1 ingress-filter [untagged\|tagged]` and `remove port 1 ingress-filter`|
+| `ingress <list of ports and modes>` | `port 1 ingress-filter [untagged\|tagged\|none]` |
 | `session <number>` | `system session-timeout <number>` |
 | `lldp [on\|off]` | `feature lldp on` |
 | `reset` | `system reboot` |
