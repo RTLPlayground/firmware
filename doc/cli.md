@@ -102,11 +102,11 @@
 | `eee status <port>` | `show eee` |
 | `eee on <port> [100m\|1g\|2g5]` | `port <port> eee <speed>` |
 | `bw [status] <port>` | `show port <port> bw` |
-| `bw in 1 <hex value>` | `port 1 bw-in-max <hex>` |
-| `bw in 1 [drop\|fc]` | `port 1 bw-in-action [drop\|fc\|off]` or maybe add onto above as `port 1 bw-in <hex> [drop\|fc]`  or similiar |
+| `bw in 1 <hex value>` | See below |
+| `bw in 1 [drop\|fc]` | `port 1 bw-in [drop\|fc] <hex>` |
 | `bw in 1 off` | `remove port 1 bw-in` |
-| `bw out off` | `port 1 bw-out off` |
-| `bw out <hex value>` | `remove port 1 bw-out` |
+| `bw out off` | `remove port 1 bw-out`  |
+| `bw out <hex value>` | `port 1 bw-out <hex>` |
 | `storm <port> [bcast\|mcast\|ucast\|umcast] <value> [pps\|kbps]` | `port 1 storm [bcast\|mcast…] <val> [pps\|kbps]` |
 | `storm <port> [bcast\|mcast\|ucast\|umcast] off` | `remove port 1 storm [bcast\|mcast] …` |
 | `ingress [uta]` | Remove this, applies to all ports |
