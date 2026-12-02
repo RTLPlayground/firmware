@@ -378,5 +378,10 @@
     "machine": "SODOLA_SL902_SWTGW218AS",
     "friendly_name": "Sodola SL902-SWTGW218AS",
     "pcb": "PCB_SWTG018AS_V2_1_0_19030"
+  },
+  {
+    "machine": "SODOLA_SL902_SWTG018AS",
+    "friendly_name": "Sodola SL902-SWTG018AS",
+    "pcb": "PCB_SWTG018AS_V2_1_0_19030"
   }
 ]

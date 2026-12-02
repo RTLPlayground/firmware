@@ -19,6 +19,7 @@ Original software is running UART on 57600 baud rate.
 | --- | --- |
 | XikeStor SKS3200-8E1X | `MACHINE=XIKESTOR_SKS3200_8E1X` |
 | Sodola SL902-SWTGW218AS | `MACHINE=SODOLA_SL902_SWTGW218AS` |
+| Sodola SL902-SWTG018AS | `MACHINE=SODOLA_SL902_SWTG018AS` |
 
 
 ### What works
