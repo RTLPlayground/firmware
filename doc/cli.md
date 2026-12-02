@@ -1,4 +1,54 @@
 # CLI 
+
+| Old Command | New Command |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `sfp` | `show port X` |
+| `sfp <sfp_number> [10g\|2g5\|1g\|100m\|auto]` | `port X speed 10g` same as copper |
+| `port 1 show` | `show port 1` |
+| `port 1 name <name>` | `port 1 name <name>` |
+| `port 1 lldp [block\|permit]` | `port 1 lldp [block\|permit]` |
+| `port 1 cabletest [show\|run]` | `port 1 cabletest; show debug cabletest` |
+| `port 1 10m [half\|full]` | `port 1 speed [10\|100m] [half\|full]` |
+| `port 1 100m [half\|full]` | `port 1 speed [10\|100m] [half\|full]` |
+| `port 1 10g` | `port 1 speed 10g` |
+| `port 1 5g` | `port 1 speed 10g` |
+| `port 1 2g5` | `port 1 speed 10g` |
+| `port 1 1g` | `port 1 speed 10g` |
+| `port 1 auto` | `port 1 speed 10g` |
+| `port 1 off` | `port 1 down` |
+| `port 1 on` | `port 1 up` |
+| `port 1 duplex [full\|_else_]` | Remove this, included in speed |
+| `mtu show` | `show port` |
+| `mtu 1 1500` | `port 1 mtu 1500` |
+| `syslog` | `show system syslog` |
+| `syslog [on\|off]` | `feature syslog on\|off` |
+| `syslog ip <0.0.0.0>` | `system syslog server 1.2.3.4` |
+| `syslog port <514>` | `system syslog port 514` |
+| `dns server <0.0.0.0>` | `system dns server 1.1.1.` |
+| `dns lookup <record>` | `debug dns lookup 1.1.1.1` |
+| `time` | `show system time` |
+| `ntp` | `show system ntp` |
+| `ntp on` | `feature ntp on` |
+| `ntp off` | `feature ntp off` |
+| `ntp server` | `system ntp server 10.2.3.4` |
+| `ntp interval <600>` | `system ntp interval 600` |
+| `ntp timezone +02:30` | `system ntp timezone ` |
+| `ntp dst [off\|eu\|us]` | `system dst …` |
+| `ip dhcp` | `system ip dhcp on` |
+| `ip 123.45.67.89` | `system ip static 123.45.67.89/24` |
+| `gw` | `show system ip` |
+| `gw 123.45.67.89` | `system ip gateway 123.45.67.89` |
+| `netmask` | removed and moved into ip command |
+| `netmask 123.45.67.89` | removed and moved into ip command |
+| `l2` | `show system mac-table` |
+| `l2 forget` | `system clear-mac-table` |
+| `igmp on` | `feature igmp on` |
+| `igmp off` | `feature igmp off` |
+| `igmp show` | `show feature igmp` |
+| `mac` | `show system mac` |
+| `mac <aa:bb:cc:dd:ee:ff>` | `system mac <aa:bb...>` |
+| `hostname` | `show system hostname` |
+| `hostname <newnamehere>` | `system hostname` |
 | `stp [on\|off\|clear]` | `feature stp [on\|off\|clear]` |
 | `stp [on\|off\|clear]` | `show feature stp` |
 | `stp [port\|lag] <pnum\|lagnum> [on\|off\|mcheck]` | `port 1 stp [on\|off\|mcheck]` and `lag 1 stp [on\|off\|mcheck]` |
@@ -27,7 +77,7 @@
 | `vlan 2 <name>` | `vlan 2 name <name>` |
 | `vlan 2 <name> 1 2t 3` | `port 1 untagged 1; port 2 tagged 2; port 3 untagged 3` |
 | `isolate [show]` | `show port` |
-| `isolate [off]` | `port 1 isolate-to off` reads weird but neither all or none works either |
+| `isolate [off]` | `port 1 isolate-to off` - this reads weird, I think the logic should be completely flipped then it can be `isolate-from none` |
 | `isolate <port> <list of other port that the port can access>` | `port 2 limit-to <list of ports>` |
 | `mirror [status]` | `show mirror` |
 | `mirror <monitor-port> <list of ports to mirror>` | `port 2 mirror-from <list of ports to mirror from>` and `port 2 mirror-from none` to disable |
@@ -56,9 +106,9 @@
 | `bw in 1 [drop\|fc]` | `port 1 bw-in [drop\|fc] <hex>` |
 | `bw in 1 off` | `port 1 bw-in off` |
 | `bw out off` | `port 1 bw-out off`  |
-| `bw out <hex value>` | `port 1 bw-out <hex>` |
+| `bw out <hex value>` | `port 1 bw-out limit <hex>` |
 | `storm <port> [bcast\|mcast\|ucast\|umcast] <value> [pps\|kbps]` | `port 1 storm [bcast\|mcast…] <val> [pps\|kbps]` |
-| `storm <port> [bcast\|mcast\|ucast\|umcast] off` | `port 1 storm [bcast\|mcast] off` |
+| `storm <port> [bcast\|mcast\|ucast\|umcast] off` | `port 1 storm [bcast\|mcast] disable` |
 | `ingress [uta]` | Remove this, applies to all ports |
 | `ingress <list of ports and modes>` | `port 1 ingress-filter [untagged\|tagged\|none]` |
 | `session <number>` | `system session-timeout <number>` |
