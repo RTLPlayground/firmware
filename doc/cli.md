@@ -89,7 +89,7 @@
 | `flash [sju]` | `debug flash [sju]` |
 | `sds` | `debug sds` |
 | `gpio` | `debug gpio` |
-| `leds` | `debuge leds` |
+| `leds` | `debug leds` |
 | `regget <hex value>` | `debug regget <hex value>` |
 | `regset <register hex> <value hex>` | `debug regset <register hex> <value hex>` |
 | `sdsget <id> <page> <reg>` | `debug sdsget <id> <page> <reg>` |
