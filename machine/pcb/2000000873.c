@@ -13,9 +13,9 @@ __code const struct machine machine = {
 	.port_led_set = { 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 	.led_sets = {
 		{
-			/* Right LED (LED1): 1G / 100M / 10M Link/Act */
+			/* RJ45: Green (Right LED) */
 			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-			/* Left LED (LED0): 2.5G Link/Act */
+			/* Green (Left LED) */
 			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
 			0,
 			0
