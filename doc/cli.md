@@ -51,8 +51,8 @@
 | `hostname <newnamehere>` | `system hostname` |
 | `stp [on\|off\|clear]` | `feature stp [on\|off\|clear]` |
 | `stp [on\|off\|clear]` | `show feature stp` |
-| `stp [port\|lag] <pnum\|lagnum> [on\|off\|mcheck]` | `port 1 stp [on\|off\|mcheck]` |
-| `stp [port\|lag] <pnum\|lagnum> edge [on\|auto\|off]` | `port 1 stp-edge [on\|auto\|off]` |
+| `stp [port\|lag] <pnum\|lagnum> [on\|off\|mcheck]` | `port 1 stp [on\|off\|mcheck]` and `lag 1 stp [on\|off\|mcheck]` |
+| `stp [port\|lag] <pnum\|lagnum> edge [on\|auto\|off]` | `port 1 stp-edge [on\|auto\|off]` and lag as above |
 | `stp [port\|lag] <pnum\|lagnum> cost 200` | `port 1 stp-cost xxx` |
 | `stp [port\|lag] <pnum\|lagnum> p2p [auto\|on\|off]` | `port 1 stp-p2p [on\|auto\|off]` |
 | `stp [port\|lag] <pnum\|lagnum> prio 123456` | `port 1 stp-priority 1234` |
