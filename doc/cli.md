@@ -76,7 +76,7 @@
 | `vlan 2 d` | `remove  vlan 2` |
 | `vlan 2 <name>` | `vlan 2 <name>` |
 | `vlan 2 <name> 1 2t 3` | `port 1 untagged 1; port 2 tagged 2; port 3 untagged 3` |
-| `isolate [show]` | `show port-isolation` |
+| `isolate [show]` | `show port` |
 | `isolate [off]` | `remove port-isolation` |
 | `isolate <port> <list of other port that the port can access>` | `port 2 limit-to <list of ports>` |
 | `mirror [status]` | `show mirror` |
