@@ -24,7 +24,7 @@
 #include "sfp.h"
 #include "dhcp.h"
 #include "syslog.h"
-#include "sessions.h"
+#include "httpd/sessions.h"
 #include "dns.h"
 #include "ntp.h"
 #include "uip/uip.h"
@@ -262,12 +262,9 @@ uint8_t atoi_short(uint8_t idx)
  * Store the value in atoi_results_u8.
  */
 uint8_t cmd_parse_port(uint8_t idx) {
-	uint8_t port = cmd_buffer[idx] - '0' - 1;
-	if (port > 8)
-		return 0;
-
-	port = machine.phys_to_log_port[port];
-	if (!MACHINE_PORT_VALID(port))
+	uint8_t port = cmd_buffer[idx] - '0';
+	port = phys_to_log_port(port);
+	if ((int8_t)port < 0)
 		return 0;
 
 	atoi_results_u8 = port;
@@ -643,10 +640,11 @@ void parse_vlan(void)
 			port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
 			if (dhcp_state.state != DHCP_OFF)
 				dhcp_start();
-			if (!vlan_settings.vlan)
+			if (!vlan_settings.vlan) {
 				print_string("Management VLAN disabled\n");
-			else
+			} else {
 				print_string("Management VLAN set to "); print_short(management_vlan); write_char('\n');
+			}
 			return;
 		}
 
@@ -654,7 +652,7 @@ void parse_vlan(void)
 		if (!vlan_settings.vlan)
 			goto err;
 
-		if (cmd_words_len == 3 && cmd_buffer[cmd_words_b[2]] == 'd') {
+		if (cmd_words_len == 3 && cmd_compare(2, "d")) {
 			vlan_delete(vlan_settings.vlan);
 			return;
 		}
@@ -809,9 +807,9 @@ void parse_ingress(void)
 				cmd_error("cannot set the ingress filter for port "); print_phys_port(log_port); write_char('\n');
 				return;
 			}
-			print_string("All ports ingress filter set to: ");
-			print_port_ingress_filter_mode(mode); write_char('\n');
 		}
+		print_string("All ports ingress filter set to: ");
+		print_port_ingress_filter_mode(mode); write_char('\n');
 	} else {
 		for(uint8_t w = 1; w < cmd_words_len; w++) {
 			idx = cmd_words_b[w];
@@ -877,7 +875,7 @@ void parse_mirror(void)
 		goto err;
 
 	// The first argument is the mirroring (monitor) port
-	uint8_t ret = cmd_parse_port(cmd_words_b[1]);
+	uint8_t ret = cmd_parse_port_separator(cmd_words_b[1]);
 	if (ret == 0)
 		goto err;
 	mirroring_port = atoi_results_u8;
@@ -894,6 +892,10 @@ void parse_mirror(void)
 		port = atoi_results_u8;
 
 		ret = cmd_buffer[idx];
+		if (ret == 't' || ret == 'r')
+			idx++;
+		if (!cmd_is_space_or_nul(idx))
+			goto err;
 		uint16_t pmask = ((uint16_t)1) << port;
 		if (ret != 't')
 			rx_pmask |= pmask;
@@ -933,7 +935,7 @@ void parse_port(void)
 	if (cmd_compare(2, "show")) {
 		print_string("Name: ");
 		print_string_x(port_names[phy_settings.port]);
-		if (!machine.is_sfp[phy_settings.port]) {
+		if (port_to_sds_usage(phy_settings.port) != SDS_SFP) {
 			phy_show(phy_settings.port);
 		} else {
 			write_char('\n');
@@ -957,9 +959,9 @@ void parse_port(void)
 		} else if (cmd_compare(3, "permit")) {
 			lldp_logical_port_status |= (uint16_t)1 << phy_settings.port;
 		} else {
-			print_string ("Unknown port <port> lldp [block|permit] command\n");
+			cmd_error("Unknown port <port> lldp [block|permit] command\n");
 		}
-	} else if (machine.is_sfp[phy_settings.port]) {
+	} else if (port_to_sds_usage(phy_settings.port) == SDS_SFP) {
 		print_string(" is SFP no PHY information available.\n");
 	} else if (cmd_compare(2, "cabletest")) {
 		if (cmd_words_len > 3 && cmd_compare(3, "show"))
@@ -1012,10 +1014,14 @@ void parse_port(void)
 		phy_set_speed();
 	} else if (cmd_compare(2, "duplex")) {
 		print_string(" DUPLEX\n");
-		if (cmd_compare(3, "full"))
+		if (cmd_compare(3, "full")) {
 			phy_settings.duplex = PHY_DUPLEX_FULL;
-		else
+		} else if (cmd_compare(3, "half")) {
 			phy_settings.duplex = PHY_DUPLEX_HALF;
+		} else {
+			cmd_error("Usage: port <port> duplex full|half\n");
+			return;
+		}
 		phy_set_duplex();
 	} else {
 		cmd_error("Unknown port command\n");
@@ -1084,14 +1090,19 @@ bool sfp_print_measurements(uint8_t sfp)
 void parse_sfp(void)
 {
 	uint8_t slot;
+	uint8_t port;
 
 	if (cmd_words_len != 1 && cmd_words_len != 3)
 		goto err;
 
 	if (cmd_words_len == 1) {
-		for (slot = 0; slot < machine.n_sfp; slot++) {
-			print_string("\nSlot "); write_char('1' + slot);
-			if (gpio_pin_test(machine.sfp_port[slot].pin_detect)) {
+		for (slot = 0; slot < 2; slot++) {
+			if (machine.sds_settings[slot].usage != SDS_SFP)
+				continue;
+
+			port = slot ? MAC_SDS1 : MAC_SDS0;
+			print_string("\nPort "); print_phys_port(port);
+			if (gpio_pin_test(machine.sds_settings[slot].sds_settings_t.sfp.pin_detect)) {
 				print_string(" - empty\n");
 				continue;
 			}
@@ -1107,19 +1118,20 @@ void parse_sfp(void)
 		}
 		return;
 	}
-	uint8_t idx = cmd_words_b[1];
-	uint8_t ret = atoi_byte(idx);
-	idx += ret;
-	slot = atoi_results_u8 - 1;
-	if (ret == 0 || !cmd_is_space(idx) || slot > 1) {
+	uint8_t ret = cmd_parse_port_separator(cmd_words_b[1]);
+	port = atoi_results_u8;
+	if (ret == 0) {
 		cmd_error("Illegal SFP slot number\n");
 		return;
 	}
-	if (slot >= machine.n_sfp) {
-		cmd_error("SFP slot not present\n");
+
+	int8_t sds = port_to_sds(port);
+	if (sds < 0 || machine.sds_settings[sds].usage != SDS_SFP) {
+		cmd_error("This is not SFP port\n");
 		return;
 	}
 
+	slot = (uint8_t)sds;
 	if (cmd_compare(2, "10g")) {
 		print_string(" 10G\n");
 		sfp_speed[slot] = SFP_SPEED_10G;
@@ -1142,7 +1154,7 @@ void parse_sfp(void)
 	handle_sfp();
 	return;
 err:
-	cmd_error("\nUsage:\n\tsfp\n\tsfp [1|2] [1g|2g5|10g]\n");
+	cmd_error("Usage:\n\ttsfp [<PORT> [1g|2g5|10g]]\n");
 }
 
 
@@ -1503,8 +1515,6 @@ void parse_eee(void)
 	__xdata uint8_t speed = EEE_2G5;
 	__xdata uint8_t speed_word = 0;
 
-	if (machine.n_10g)
-		speed = EEE_10G;
 	// Check if word 2 is a speed (contains 'g' or 'm') or a port number
 	if (cmd_words_len >= 3) {
 		uint8_t idx = cmd_words_b[2];
@@ -1526,6 +1536,19 @@ void parse_eee(void)
 				speed_word = 3;
 		}
 	}
+
+	if (port_to_sds_usage(port) == SDS_EPHY) {
+		uint8_t sds = port_to_sds(port);
+		uint8_t phy_type = machine.sds_settings[sds].sds_settings_t.ephy.type;
+		switch (get_phy_max_speed(phy_type)) {
+			case PHY_SPEED_10G:
+				speed = EEE_10G;
+				break;
+			default:
+				break;
+		}
+	}
+
 	// Parse speed if found
 	if (speed_word > 0) {
 		if (cmd_compare(speed_word, "100m"))
@@ -1619,6 +1642,9 @@ void parse_bw(void)
 		*(((uint8_t *) &bw) + hex_size) = hexvalue[i++];
 	} while (hex_size);
 
+	if (bw < 16)
+		goto err;
+
 	if (is_in) {
 		bandwidth_ingress_set(port, bw);
 	} else {
@@ -1678,7 +1704,7 @@ void parse_storm(void)
 	return;
 
 err:
-	print_string("usage: storm [<port> bcast|mcast|ucast|umcast <rate> pps|kbps|off]\n");
+	cmd_error("usage: storm [<port> bcast|mcast|ucast|umcast <rate> pps|kbps|off]\n");
 }
 
 void parse_syslog(void)
@@ -1756,7 +1782,7 @@ void parse_session(void)
 		 * 65535; a zero-second timeout is not useful either, so both
 		 * tests are needed. */
 		if (!atoi_short(cmd_words_b[1]) || !atoi_results_short) {
-			print_string("Must be 1-65535 s\n");
+			cmd_error("Must be 1-65535 s\n");
 			return;
 		}
 		session_timeout = atoi_results_short;
@@ -1935,9 +1961,9 @@ void cmd_parser(void) __banked
 				}
 				write_char('\n');
 			} else {
-				if (dhcp_state.state)
-					dhcp_stop();
 				if (parse_ip(cmd_words_b[1]) != 0) {
+					if (dhcp_state.state)
+						dhcp_stop();
 					uip_ipaddr(&uip_hostaddr, ip[0], ip[1], ip[2], ip[3]);
 					print_string("Setting ip: ");
 					print_ip(ip); write_char('\n');
@@ -2099,12 +2125,14 @@ void cmd_parser(void) __banked
 				print_string("LLDP enabled\n");
 				lldp_enabled = 1;
 				trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_TRAP);
-			} else {
+			} else if (cmd_compare(1, "off")) {
 				print_string("LLDP disabled\n");
 				if (lldp_enabled)
 					lldp_shutdown(lldp_logical_port_status);
 				lldp_enabled = 0;
 				trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_FORWARD);
+			} else {
+				cmd_error("Usage: lldp on|off\n");
 			}
 		}
 		else {
@@ -2248,6 +2276,7 @@ void execute_commands(__xdata uint8_t *p) __banked {
 }
 
 #ifdef HEALTH
+#include "health_idle.h"
 /*
  * Health instrumentation. The counters live in xdata and are fed from the
  * main loop through the banked entry points below; the "health" command
@@ -2265,6 +2294,10 @@ static __xdata uint16_t ph_last_t;
 static __xdata uint8_t  ph_max[HEALTH_PHASES];
 static __xdata uint16_t ph_slow[HEALTH_PHASES];
 
+static __xdata uint16_t idle_win_tick;
+static __xdata uint8_t  busy_last;
+static __xdata uint8_t  busy_max;
+
 /* The ISR increments ticks between the two byte reads of a 16-bit load, so
  * read until two loads agree. */
 static uint16_t ticks_lo(void)
@@ -2279,10 +2312,52 @@ static uint16_t ticks_lo(void)
 }
 
 
+static void health_stamp(void)
+{
+	__xdata uint8_t h, l;
+	do {
+		health_now_tick = ticks_lo();
+		do {
+			h = TH2;
+			l = TL2;
+		} while (h != TH2);
+	} while (health_now_tick != ticks_lo());
+	health_now_t2 = ((uint16_t)h << 8) | l;
+}
+
+
 void health_loop_start(void) __banked
 {
 	health_loops++;
 	ph_last_t = ticks_lo();
+	if (!health_t2_per_tick) {
+		health_t2_per_tick = 0 - RCAP2_U16;
+		idle_win_tick = ph_last_t;
+	}
+	health_window = ph_last_t - idle_win_tick;
+	if (health_window < SYS_TICK_HZ)
+		return;
+	busy_last = health_busy_pct();
+	if (busy_last > busy_max)
+		busy_max = busy_last;
+	health_idle_ticks = 0;
+	health_idle_sub = 0;
+	idle_win_tick = ph_last_t;
+}
+
+
+void health_sleep_start(void) __banked
+{
+	health_stamp();
+	health_sleep_tick = health_now_tick;
+	health_sleep_t2 = health_now_t2;
+}
+
+
+void health_sleep_end(void) __banked
+{
+	health_stamp();
+	health_idle_add();
 }
 
 
@@ -2350,6 +2425,12 @@ void health_show(void) __banked
 	ph_line("stp ", HEALTH_PH_STP);
 	ph_line("cmd ", HEALTH_PH_CMD);
 	ph_line("lldp", HEALTH_PH_LLDP);
+
+	print_string("cpu busy ");
+	itoa(busy_last);
+	print_string("% max ");
+	itoa(busy_max);
+	print_string("%\n");
 
 	/* Stack: current depth plus how much of the painted area is untouched */
 	print_string("sp ");

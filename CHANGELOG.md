@@ -5,6 +5,12 @@
 ## Added
 
 - Devices
+  - Support the POE Plus S604GTP-2SX-SL (PCB marking `Hasivo RTL-4GT-2S+ V1.04`), an
+    RTL8372 based 4x2.5G PoE + 2xSFP+ switch. The power LED (SYS LED, pad 28) is
+    active-high on this board and is flipped in the board's init hook. PoE works
+    standalone but is not configurable, the per-port PoE LEDs and the reset
+    button do not work. New machine target `MACHINE_S604GTP_2SX_SL`, see
+    `doc/devices/RTL-4GT-2S+_V1.04.md`.
   - Support the hongyavision HYWS-SGT0204S (PCB marking `2G5F4_10G2_V1.01`), an
     RTL8372 based 4x2.5G + 2xSFP+ unmanaged switch with a 512 KB Bright Moon
     `T25S40` flash. It is a sibling of the KP-9000-6XH-X2 (2M-PCB43-V1.1) with
@@ -30,11 +36,21 @@
 
 ## Fixed
 
+- 10G RJ45 ports (RTL8261BE)
+  - On the Hasivo S600WP-4GT-2XGT-SE the ports linked but received nothing. They now receive at 1G,
+    2.5G, 5G and 10G.
+  - New machine field `rtl8261_sds_inv` for the RTL8261BE SerDes lane polarity (MMD30 0xc1,
+    `PHY_MMD30_SDS_GLOBAL_CFG`, flags `RTL8261_HSO_INV` and `RTL8261_HSI_INV`), set per board.
+    The ZX310S boards keep `RTL8261_HSI_INV` (0xc1 = 0x0167), the S600W(P)-4GT-2XGT-SE needs
+    `RTL8261_HSO_INV` (0x01a7) like its stock firmware.
+  - Hasivo S600W(P)-4GT-2XGT-SE: front ports 5 and 6 were swapped in the web interface and CLI.
+
 - Time
   - `rtl8372_init()` sets SDS 0 to SGMII as the stock firmware does. The masks were 0, so on RTL8372
     boards without 10G ports both SerDes stayed off, and with SDS 0 off `RTL837X_REG_SEC_COUNTER`
     does not hold a written value: NTP never retried after a failed first attempt at boot and
     froze the clock after a sync.
+  - Uptime stayed 0 with an empty SFP slot on SDS 0: SDS 0 now stays in SGMII instead of off.
 
 - Web UI
   - Firefox no longer fills a saved login into the new admin password fields. It also put the
@@ -57,6 +73,10 @@
     Hardware reset leaves SFR 0x97 at 1, which maps xdata 0x4000-0xbfff to the flash image,
     and it was cleared only in `main()`, after the C startup code had copied and cleared them.
     This showed as a random web session timeout and LLDP blocked on some ports without config.
+
+- 10G RJ45 ports (RTL8261BE)
+  - `port <n> auto` now advertises 5G and 10G on these ports, it left a 10G partner at 2.5G. The
+    forced 5G and 10G settings advertise their speed instead of 2.5G.
 
 ## Breaking changes
 
