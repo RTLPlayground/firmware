@@ -12,10 +12,10 @@
 | `port 1 10m [half\|full]` | `port 1 speed [10\|100m] [half\|full]` |
 | `port 1 100m [half\|full]` | `port 1 speed [10\|100m] [half\|full]` |
 | `port 1 10g` | `port 1 speed 10g` |
-| `port 1 5g` | `port 1 speed 10g` |
-| `port 1 2g5` | `port 1 speed 10g` |
-| `port 1 1g` | `port 1 speed 10g` |
-| `port 1 auto` | `port 1 speed 10g` |
+| `port 1 5g` | `port 1 speed 5g` |
+| `port 1 2g5` | `port 1 speed 2g5` |
+| `port 1 1g` | `port 1 speed 1g` |
+| `port 1 auto` | `port 1 speed auto` |
 | `port 1 off` | `port 1 down` |
 | `port 1 on` | `port 1 up` |
 | `port 1 duplex [full\|_else_]` | Remove this, included in speed |
