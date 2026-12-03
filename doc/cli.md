@@ -110,6 +110,7 @@
 | `bw out <hex value>` | `port 1 bw out limit <hex>` |
 | `storm <port> [bcast\|mcast\|ucast\|umcast] <value> [pps\|kbps]` | `port 1 storm [bcast\|mcast…] <val> [pps\|kbps]` |
 | `storm <port> [bcast\|mcast\|ucast\|umcast] off` | `port 1 storm [bcast\|mcast] disable` |
+| N/A | `port x pause [tx-only/rx-only/auto/off]` -- functionality not implemented yet, slot reserved |
 | `ingress [uta]` | Remove this, applies to all ports |
 | `ingress <list of ports and modes>` | `port 1 ingress-filter [untagged\|tagged\|none]` |
 | `session <number>` | `system session-timeout <number>` |
