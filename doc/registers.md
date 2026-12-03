@@ -86,7 +86,7 @@ only SerDes 0 and 1 are addressable). See [hardware.md](hardware.md).
 | 0x0350 | `TM_RESULT_POWERON` | Same format, sampled at power-on (`temp` command) | confirmed |
 | 0x06f4 | `REG_SEC_COUNTER` | Not a counter: a 32-bit store the firmware increments every second (uptime, sessions, NTP). Only holds a value while SerDes 0 is on, so `sds_pcs_config()` puts SerDes 0 in SGMII where it would turn it off | confirmed |
 | 0x06f8 | `REG_SEC_COUNTER2` | Unused | — |
-| 0x6040 | `REG_HW_CONF` | 5:4 CPU clock divider from 125 MHz (0 = 125, 1 = 62.5, 2 = 31.25, 3 = 20.8 MHz; stock unmanaged firmware runs at 3). 8 fast SPI. 12 NIC enable. 0 set after port setup, copied from stock | 5:4 = 0 and bit 12 confirmed, rest trace |
+| 0x6040 | `REG_HW_CONF` | 5:4 CPU clock divider from 125 MHz (0 = 125, 1 = 62.5, 2 = 31.25, 3 = 20.8 MHz; stock unmanaged firmware runs at 3). 8 fast SPI. 12 NIC enable. 0 set after port setup, copied from stock. Stock traces: the unmanaged SWTG024AS firmware never sets bit 8; the managed MokerLink POE-2G040210GSM loader writes 0x100, then 0x1100 | 5:4 = 0 and bit 12 confirmed, rest trace |
 
 ## LEDs
 
@@ -317,9 +317,15 @@ execute bit clears, read the output words.
 **L2 multicast entry**: as unicast, but the port field is a port mask
 (B 31:30 bits 1:0, C 7:0 bits 9:2). C 15:8 IGMP index, C 16 IGMP-managed.
 
-**IPv4 multicast entry** (used by IGMP snooping): A source IP, B 27:0 group
-address (224/4 implied), B bit 28 apparently the L3 flag, B 31:30 and C as
-L2 multicast.
+**IPv4 multicast entry** (L3MC, used by IGMP snooping): A source IP, B 27:0
+group address (224/4 implied), B bit 28 valid (L2 entries use 29), B 31:30 and
+C as L2 multicast. Measured on an RTL8372:
+- A lookup needs the exact key: (S,G) misses when only (\*,G) exists.
+- Forwarding goes by (source 0, group) only: with both a (\*,G) and an (S,G)
+  entry, a stream from S still goes to the (\*,G) members, so an (S,G) entry
+  never forwards.
+- There is no VLAN field, but forwarding stays in the VLAN: the member mask is
+  intersected with the ingress VLAN's members.
 
 Sequences, all ending with a poll of `TBL_CTRL` bit 0:
 - VLAN write: `TBL_DATA_IN_A` = entry, `TBL_CTRL` = vid << 16 | 3 << 8 | write | exec.
@@ -341,7 +347,7 @@ Host tests: `test/hw_mock.h` describes the layouts independently.
 
 | Address | Name | Fields | |
 |---|---|---|---|
-| 0x5350 | `L2_CTRL` | bit 3 IP multicast lookups by IP instead of MAC (`L2_CTRL_LUT_IPMC_HASH`, a bit number) | comment |
+| 0x5350 | `L2_CTRL` | bit 3 IP multicast lookups by IP instead of MAC (`L2_CTRL_LUT_IPMC_HASH`, a bit number). The managed MokerLink stock firmware never writes `L2_CTRL` and snoops with L2 multicast entries per (MAC, VID), so the bit plausibly selects (SIP, DIP) L3MC lookups instead of (MAC, VID) L2MC ones for IPv4 multicast. With it clear (`igmp off`) multicast is a plain L2 flood | comment, trace |
 | 0x5384 + 4 × port | `L2_LRN_PORT_CONSTRAINT` | Max learned addresses per port; set to 0x1040 = unlimited | comment |
 | 0x53ac + 4 × port | `L2_LRN_PORT_CONSTRT_CNT` | Learned addresses on the port, 12:0 | confirmed |
 | 0x4f80 | `L2_LRN_PORT_CONSTRT_ACT` | Action when the limit is reached; only bit 0 is set ("flood"). Probably 2 bits per port | guess |
@@ -411,7 +417,7 @@ See [stp.md](stp.md).
 | 0x4ed4 | `RMA2_CONF` | 01:80:c2:00:00:02 (LACP), same action field. Not exempt from blocking | confirmed |
 | 0x4ee8 | `RMA0E_CONF` | 01:80:c2:00:00:0e (LLDP), same action field | confirmed |
 | 0x4f1c | `RMA_CONF` | Same table, entry 20; which address it covers is unknown | guess |
-| 0x1074 | `RTL8373_RLDP_TIMER` | Loop detection timer, the same ms value in both halves. Only in unused code | guess |
+| 0x1074 | `RTL8373_RLDP_TIMER` | Loop detection timer, the same ms value in both halves. Only in unused code. The managed MokerLink stock firmware writes 0x07d007d0, 2000 ms in both halves | guess, trace |
 
 The RMA entries are 4 bytes apart but not one per address: 0x0e is entry 7,
 which fits an RTL8367-style list (00, 01, 02, 03, 04, 08, 0d, 0e, 10, …).
@@ -471,7 +477,7 @@ Copied from stock firmware traces, used without a name:
 | 0x02f4 / 0x02f8 | The stock firmware writes the new / old value of each RTL8224 MMD30 register here before writing it over MDIO; copied in `rtl837x_init.c` and `rtl837x_phy.c` | trace |
 | 0x0b7c | bit 5 set at init | trace |
 | 0x5fd4 | bits 19, 20 set at init (interrupt block) | trace |
-| 0x7124 … 0x7148 | Ten registers, one per port, set to 0x1050 by the RTL8373 init; the RTL8372 stock firmware writes them too, this firmware does not | trace |
+| 0x7124 … 0x7148 | Ten registers, one per port, set to 0x1050 by the RTL8373 init; the RTL8372 stock firmware writes them too, this firmware does not. A diff of all register writes of an unmanaged SWTG024AS stock boot (in the simulator) finds only these ten missing. RTL8372 reset value 0x1032; writing 0x1050 on a running RTL8372 is harmless (it keeps forwarding). Function unknown, maybe an init missing from `rtl8372_init()` | trace, values read on silicon |
 
 ## Known problems
 
