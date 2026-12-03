@@ -34,7 +34,9 @@ value) through SFRs:
 Per-port registers come with different strides: `+ 4 * port`, `+ (port << 8)`
 (the per-port MAC block at 0x12xx/0x1cxx) or two bits per port in one word.
 "Port" is always the chip's logical port; the CPU is logical port 9.
-`machine.log_to_phys_port[]` maps to front-panel numbers.
+`machine.log_to_phys_port[]` maps to front-panel numbers, `NOP` (0xff) marks an
+unused logical port, and `phys_to_log_port()` searches the table (-1: not a port
+of this chip).
 
 Not switch registers, but reached the same way through SFRs: MDIO to PHYs
 (`phy_read/phy_write`, SFRs 0xc2-0xc5, clause 45, writes take a PHY mask) and the
@@ -82,7 +84,7 @@ only SerDes 0 and 1 are addressable). See [hardware.md](hardware.md).
 | 0x0338 | `TM_CTRL2` | bit 2 latch: set at reset, freezes the temperature at its power-on sample; `tm_init()` clears it | confirmed |
 | 0x0340 | `TM_RESULT` | Temperature. Bits 15:0 as int16: °C = v >> 7, fraction (v & 0x7f)/128. Bits 18:16 are 3 more fraction bits, ignored | confirmed |
 | 0x0350 | `TM_RESULT_POWERON` | Same format, sampled at power-on (`temp` command) | confirmed |
-| 0x06f4 | `REG_SEC_COUNTER` | Not a counter: a 32-bit store the firmware increments every second (uptime, sessions, NTP). Only holds a value while SerDes 0 is on | confirmed |
+| 0x06f4 | `REG_SEC_COUNTER` | Not a counter: a 32-bit store the firmware increments every second (uptime, sessions, NTP). Only holds a value while SerDes 0 is on, so `sds_pcs_config()` puts SerDes 0 in SGMII where it would turn it off | confirmed |
 | 0x06f8 | `REG_SEC_COUNTER2` | Unused | — |
 | 0x6040 | `REG_HW_CONF` | 5:4 CPU clock divider from 125 MHz (0 = 125, 1 = 62.5, 2 = 31.25, 3 = 20.8 MHz; stock unmanaged firmware runs at 3). 8 fast SPI. 12 NIC enable. 0 set after port setup, copied from stock | 5:4 = 0 and bit 12 confirmed, rest trace |
 
@@ -98,12 +100,18 @@ in brackets. Board setup is described in [howto_leds.md](howto_leds.md).
 | 0x6528 | `REG_LED3_0_SET1` (LED3_0_SET1_0_CTRL1) | Same for sets 0 and 1 | confirmed |
 | 0x652c … 0x6548 | `REG_LED1_0_SET0..3`, `REG_LED3_2_SET0..3` | LED1_0_SETn = 0x6548 − 8n, LED3_2_SETn = that − 4. Two LEDs per register (15:0, 31:16), each a mask of conditions: 0 2.5G, 1 two-pair 1G, 2 1G, 3 500M, 4 100M, 5 10M, 6 link, 7 link flash, 8 activity, 9 RX, 10 TX, 11 collision, 12 duplex, 13 training, 14 master (`LEDS_*`) | confirmed |
 | 0x654c | `LED_PORT_SET_SEL` | 2 bits per port: which LED set (0-3) the port uses | confirmed |
-| 0x65d8 | `REG_LED_GLB_ACTIVE` | Stock 0x3ffbedff; the clear bits 9, 12, 18 are the pads with pull-downs, so probably per-pad polarity | guess |
-| 0x65dc | `REG_LED_GLB_IO_EN` | bit n enables LED output on pad n (0-29). Bit 6 also seems needed for link/speed conditions on some boards | confirmed, partly understood |
-| 0x65e0 … 0x65f4 | `REG_LED_GLB_MUX_1..6` | Pad → LED signal mux, 6 bits per pad, 5 pads per register (bits 0/6/12/18/24). 0x3f unused, otherwise apparently port × 4 + LED | layout confirmed, values guess |
+| 0x65d8 | `REG_LED_GLB_ACTIVE` | Bit n: output polarity of pad n. Flipping it inverts that LED. A pad the mux sends no signal (0x3f) shows its inactive level, so with the pad enabled, flipping the bit lights it: an LED the firmware switches. Which value lights depends on the wiring: on the REM-8x LED_4 lights at 1, LED_0/3/6 at 0. Stock 0x3ffbedff, REM-8x boot 0x3ffb6def | confirmed (RTL8372) |
+| 0x65dc | `REG_LED_GLB_IO_EN` | bit n enables LED output on pad n (0-29); with the bit clear the pad's LED is off. Clearing it does not make the pad a GPIO: the GPIO output registers did not drive it (REM-8x). Bit 6 also seems needed for link/speed conditions on some boards | confirmed, partly understood |
+| 0x65e0 … 0x65f4 | `REG_LED_GLB_MUX_1..6` | Pad → LED signal mux, 6 bits per pad, 5 pads per register (bits 0/6/12/18/24). Value = logical port × 4 + LED, 0x3f = no signal. RTL8372 default (read on the REM-8x): pads 9-26 = ports 3-8, LEDs 0-2 (pad 3 × port + LED), pad 8 port 3 LED 3, pad 27 port 8 LED 3, pads 0-7 0x3f | confirmed (RTL8372) |
 | 0x65f8 | `REG_LED_RLDP_1` (LED_RLDP_CTRL_1) | bits 1:0 loop-detection LED indication; firmware clears them, stock sets them | comment |
 | 0x65fc | `REG_LED_RLDP_2` | One nibble per port 0-7: port LED takes part in the loop indication. Stock writes 0xfffff000 on an RTL8372 (ports 3-7), 0xffffffff on an RTL8373 | confirmed |
 | 0x6600 | `REG_LED_RLDP_3` | bits 3:0 port 8 | trace |
+
+The RTL8372N package does not bond out every LED pad: the REM-8x schematic has
+LED_0-6, 8-10, 12, 15, 18, 21 and 24-27. With the default mux only LED 0 of the
+copper ports 4-7 (pads 12, 15, 18, 21) reaches a pin; their LED 1 and LED 2
+(pads 13-14, 16-17, …) do not. The unmapped pads 0-6 can carry firmware-switched
+LEDs, see `LED_GLB_ACTIVE` (`machine.port_xled`, `portled` on the REM-8x branch).
 
 ## GPIO and pin mux
 
@@ -112,13 +120,13 @@ See [gpio.md](gpio.md) for which pin carries which GPIO.
 
 | Address | Name | Fields | |
 |---|---|---|---|
-| 0x003c / 0x0040 | `REG_GPIO_00_31_OUTPUT` / `_32_63_OUTPUT` | Output level. GPIO36 (0x40 bit 4) resets the RTL8224 on RTL8373 boards | confirmed |
+| 0x003c / 0x0040 | `REG_GPIO_00_31_OUTPUT` / `_32_63_OUTPUT` | Output level. External PHYs are reset through the pin in their board entry (`EPHY_*(…, reset_pin)`), pulsed low at boot by `hardware_reset_external_phys()`; the RTL8224 of the 2M-PCB23-V3.1 is on GPIO30 | confirmed |
 | 0x0044 / 0x0048 | `REG_GPIO_00_31_INPUT` / `_32_63_INPUT` | Pin level (SFP detect/LOS, reset button) | confirmed |
 | 0x004c / 0x0050 | `REG_GPIO_00_31_DIRECTION` / `_32_63_` | 1 = output | confirmed |
 | 0x7f9c / 0x7fa0 | `REG_GPIO_*_PULL_EN` | Pull resistor enable per pin | comment |
 | 0x7fa4 / 0x7fa8 | `REG_GPIO_*_PULL_UP` | Pull-up select | comment |
 | 0x7fac / 0x7fb0 | `REG_GPIO_*_PULL_DOWN` | Pull-down select | comment |
-| 0x7f8c | `PIN_MUX_0` (IO_MUX_SEL_0) | bit n (0-29): pad n is an LED output instead of GPIO; bits 27-29 the "high" LEDs. The polarity of the low bits differs between boards | bits 10, 27-29 confirmed |
+| 0x7f8c | `PIN_MUX_0` (IO_MUX_SEL_0) | bit n (0-29): pad n is an LED output instead of GPIO; bits 27-29 the "high" LEDs. The polarity of the low bits differs between boards: on the REM-8x it reads 0x10000000 while pads 9-26 drive their LEDs | bits 10, 27-29 confirmed |
 | 0x7f90 | `PIN_MUX_1` (IO_MUX_SEL_1) | bit 0 UART0 TX. I2C routing, 01 = I2C, 00 = GPIO: SCL0 8:7, SDA0 10:9, SCL1 12:11, SDA1 14:13, SCL2 16:15, SDA2 18:17; SCL3+SDA3 6:5 = 10; SDA4 bit 29 = 0. bit 30 GPIO36 as GPIO | I2C buses 0, 3, 4 confirmed (REM-8x), 1-2 from doc |
 | 0x7f94 | `PIN_MUX_2` (IO_MUX_SEL_2) | bits 3:0 ACL pins on GPIO52/53/54/30; clear = GPIO | confirmed |
 
@@ -144,28 +152,44 @@ Set once in `init_smi()`.
 
 | Address | Name | Fields | |
 |---|---|---|---|
-| 0x6330 | `REG_SMI_MAC_TYPE` | 2 bits per port: 01 PHY polled over SMI, 00 none (SFP) | confirmed |
+| 0x6330 | `REG_SMI_MAC_TYPE` | 2 bits per port: 01 PHY polled over SMI, 00 none (SFP). With 01 the MAC takes its link from the PHY: a SerDes port without one must be 00, or it stays down even when the SerDes has link (measured on the REM-8x with a fixed link on SerDes 0, see Known problems) | confirmed |
 | 0x6334 | `REG_SMI_PORT_POLLING` | bit n: the MAC polls port n's PHY for link | confirmed |
 | 0x644c | `REG_SMI_PORT0_5_ADDR` | MDIO address per port, 5 bits each (port n at 5n+4:5n) | values trace, layout guess |
 | 0x6450 | `REG_SMI_PORT6_9_ADDR` | Ports 6-9, same layout | as above |
 | 0x6454 | `REG_SMI_CTRL` | 14:12 MDC enable for SMI buses 0-2 | confirmed |
+| 0x632c | `SMI_GLB_CTRL` | bit 12 + n: MAC n in use (0x001f8540 RTL8372, 0x001ff540 RTL8373). Needed also without a PHY, otherwise an SFP gets no link. Set at the end of `rtl837x_init()` | comment |
 
 ## SerDes
 
 | Address | Name | Fields | |
 |---|---|---|---|
-| 0x7b20 | `REG_SDS_MODES` | 4:0 SerDes 0 mode, 9:5 SerDes 1 mode, 15:10 SerDes 2 mode (RTL8373, to the RTL8224). Written by `sds_config_mac()` | SDS0/1 confirmed |
+| 0x7b20 | `REG_SDS_MODES` | 4:0 SerDes 0 mode, 9:5 SerDes 1 mode. 14:10 SerDes 0 USXGMII sub-mode (2 = QXGMII; an older reading took these bits as an RTL8373 SerDes 2 mode), 20:16 SerDes 1 sub-mode. 21 / 22 MAC 3 / MAC 8 RTL8221B mode (`..._MAC3/MAC8_8221_BIT`). Written by `sds_pcs_config()` | SDS0/1 modes confirmed |
 | 0x03f8 | `SDS_INDACS_CMD` | Indirect SerDes access **of the RTL8224**, reached over MDIO (MMD30), not used on the SoC: 0 sds, 6:1 page, 11:7 reg, 14 write, 15 execute/busy | confirmed |
 | 0x0400 | `SDS_INDACS_WRITE_DATA` | 16-bit data for that write | confirmed |
 
-SerDes modes (`SDS_*`): 0x02 SGMII, 0x04 1000BASE-X, 0x05 100BASE-FX (untested),
-0x0d QXGMII (also 10G to the RTL8224/RTL8261), 0x12 HISGMII (2.5G to an
-RTL8221), 0x16 HSG (2.5G SFP), 0x1a 10GBASE-R, 0x1f off.
+SerDes modes (`enum sds_modes`): 0x02 SGMII, 0x04 1000BASE-X, 0x05 100BASE-FX
+(untested), 0x0d USXGMII, 0x12 2.5G SGMII (to an RTL8221B), 0x16 2500BASE-X,
+0x1a 10GBASE-R, 0x1f off. `SDS_10G_QXGMII` (0x00) is written as 0x0d with
+sub-mode 2.
 
-After setting the mode, `sds_config()` writes a page for the speed (0x24 SGMII,
-0x26 100FX, 0x28 2.5G, 0x2e 10G) and fixed values in pages 0x06, 0x07, 0x1f,
-0x20, 0x21 and 0x36 through the SFR path. Board files can add overrides
-(`.sfp_port[].tune`), and so can the `sdstune` command.
+`sds_pcs_config()` (rtl837x_serdes.c) powers the SerDes down, sets the mode,
+writes the patch tables for the speed (`serdes_an_patch()`) and the MAC
+(`serdes_mac_patch()`), sets pause and autonegotiation, powers it up and resets
+it. SerDes registers used (page/reg, through the SFR path):
+
+| Page/reg | Name | Fields | |
+|---|---|---|---|
+| 0x20/0x00 | `SDS_REG_FRC` | Force bits: 4/5 RX enable on/value, 6/7 power-down on/value, 10/11 CMU enable on/value | comment |
+| 0x05/0x00 | `SDS_REG_CTRL05_10GR_STS` | 10GBASE-R status: 0 block sync, 1 high BER, 12 link OK. 0x100d on both ends of the linked REM-8x backplane | confirmed |
+| 0x1f/0x00 | `SDS_REG_CTRL1F_REG00` | Written 0xb, then 0: a reset pulse | comment |
+| 0x1f/0x15 | — | RX status: 6 signal (not squelched), 7 RX idle | comment |
+
+For a 10GBASE-R link from chip to chip (the REM-8x backplane, a `FIXED_LINK`)
+`sds_pcs_config()` left the PCS down, see Known problems; the sequence this
+firmware used before (mode, then page 0x2e: 04 = 0x0080, 06 = 0x0408,
+07 = 0x020d, 09 = 0x0601, 0b = 0x222c, 0c = 0xa217, 0d = 0xfe40, 15 = 0xf5c1,
+16 = 0x0443, 1d = 0xabb0, and fixed values in pages 0x06, 0x07, 0x1f, 0x21 and
+0x36) brings it up.
 
 ## PHY configuration
 
@@ -173,6 +197,31 @@ After setting the mode, `sds_config()` writes a page for the speed (0x24 SGMII,
 |---|---|---|---|
 | 0x0a90 | `CFG_PHY_MDI_REVERSE` | 3:0 set to 0xc. Probably MDI pair order. Also written on the RTL8224 over MDIO | trace |
 | 0x0a94 | `CFG_PHY_TX_POLARITY_SWAP` | 15:0 = 0x596a on "N" parts. Probably TX polarity per lane | comment |
+
+PHY registers (MMD31 of the internal 2.5G PHYs, over `phy_read/phy_write`):
+
+| Reg | Name | Fields | |
+|---|---|---|---|
+| 0xa400 | `PHY_MMD31_FEDCR` | The BMCR: 0x0140 1000/Full forced, 0x0940 that and power-down, 0x0200 restart autonegotiation | confirmed |
+| 0xa610 | — | bit 11 power down (`port N off`). A cable test started while it is set never finishes and blocks the PHY until a reset | confirmed |
+| 0xa422 | `RTCT_CTRL` | Cable test: 0 enable, 7:4 pairs A-D, 15 done | confirmed |
+| 0xa436 / 0xa438 | `RTCT_SRAM_ADDR/DATA` | Address and data window into the PHY's SRAM | confirmed |
+
+Cable test (RTCT) results, read through that window, per pair p (0-3, A-D):
+
+- 0x8026 + 4p, low byte: 0 busy, 3 open, 4 short, 5 ok, 6 done, 7 short to another
+  pair. Bits 2:1 are read as impedance mismatch by the code, not seen in Linux.
+- Length: the high bytes of the words at 0x8028 + 4p and 0x8029 + 4p, as the raw
+  value high:low (as Linux reads it for the RTL8224).
+
+As Linux does for the RTL8224: force 1000/Full, wait 500 ms, then start with all
+four pairs. Measured on the RTL8372 of the REM-8x, cables open at the far end: an
+empty jack reads about 200 and 79 counts make a metre (2 m + 100 ft = 32.5 m
+read 2616-2872); Linux uses 620 and 78 for the RTL8224. Short cables are good to
+about half a metre. A pair that is ok (terminated at the far end) has no usable
+length: the same 2.3 m read anything from 144 to 7956. With nothing plugged in,
+one pair often shows a short at about twice the jack's raw value, the echo of the
+open jack.
 
 ## Link and port status
 
@@ -422,14 +471,12 @@ Copied from stock firmware traces, used without a name:
 | 0x02f4 / 0x02f8 | The stock firmware writes the new / old value of each RTL8224 MMD30 register here before writing it over MDIO; copied in `rtl837x_init.c` and `rtl837x_phy.c` | trace |
 | 0x0b7c | bit 5 set at init | trace |
 | 0x5fd4 | bits 19, 20 set at init (interrupt block) | trace |
-| 0x632c | 20:12 apparently MAC access enable per port (0x001f8540 RTL8372, 0x001ff540 RTL8373) | trace |
 | 0x7124 … 0x7148 | Ten registers, one per port, set to 0x1050 by the RTL8373 init; the RTL8372 stock firmware writes them too, this firmware does not | trace |
 
 ## Known problems
 
 Found while writing this, not fixed:
 
-- `rtl837x_leds_dump.c` does not mask the per-port set with `& 3`.
 - `rtl8373_revision()` prints `sfr_data[2]` (the unlock key) twice instead of the
   revision; the comment on the second write says "Enable" where it disables.
 - `L2_LRN_PORT_CONSTRT_ACT`: only bit 0 is set, probably port 0's action only.
@@ -447,11 +494,12 @@ Found while writing this, not fixed:
   [l2.md](l2.md) calls entry bit B29 "IVL" (it is the valid bit);
   [hardware.md](hardware.md) says the RX interrupt is not used (it is).
 
+Fixed upstream since: the per-port LED set in `rtl837x_leds_dump.c` is masked
+with `& 3`, and `igmp_packet_handler()` takes IGMP reports that kept an 802.1Q
+tag.
+
 Fixed on the REM-8x branch, verified on hardware; still open upstream:
 
-- `igmp_packet_handler()` expected EtherType 0x0800 right after the RTL tag, so
-  VID 1 and priority-tagged reports joined no group. It now finds the IP header
-  with `TRAP_RX_BODY()` (47098e8).
 - `TBL_DATA_0` bit 18: the `/l2.json` walk and `l2_delete()` cleared only bits
   17:16, the CLI listing nothing, and `port_l2mc_set()` did not set
   `TBL_DATA_0` at all, so a delete bit left over emptied the walk (#908) or
@@ -464,3 +512,14 @@ Fixed on the REM-8x branch, verified on hardware; still open upstream:
   (7a8a8cc).
 - `sfp_read_block()` waited for the I2C GO bit without a timeout; it now gives
   up after 50 ms (e343fde).
+- `init_smi()` writes `SMI_MAC_TYPE` 00 for SerDes 0 only when it is an SFP: a
+  `FIXED_LINK` there keeps 01, and the port stays down although the SerDes has
+  link. A fixed link now gets 00 too (66ff903).
+- `sds_pcs_config(SDS_10GBASER)` left a chip-to-chip `FIXED_LINK` down (no
+  upstream board uses one). `rtl837x_init()` skips fixed links, and
+  `sds_fixed_link_init()` brings them up after the core with the older sequence
+  in [SerDes](#serdes) (66ff903).
+- Cable test: the length used 150 and 43 per 50 cm on one 16-bit SRAM word, so
+  distances were wrong (2.9 m for an empty jack); the test started right after
+  forcing 1000/Full; a port switched off was refused. Now as in the PHY table
+  above (e904770, 553dd6f, 5c657fe).
