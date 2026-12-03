@@ -99,7 +99,7 @@
 | `physet <id> <devid> <reg> <val>` | `debug physet <id> <devid> <reg> <val>` |
 | `rnd` | `debug rnd` |
 | `passwd <new password>` | `system passwd <pass>` |
-| `eee [on\|off] <port>` | `port <port> eee <speed>` (as below) and `port 1 eee disable` |
+| `eee [on\|off] <port>` | `port <port> eee speed <speed>` (as below) and `port 1 eee disable` |
 | `eee status <port>` | `port <port> eee show` or maybe just `port <port> show` |
 | `eee on <port> [100m\|1g\|2g5]` | `port <port> eee <speed>` |
 | `bw [status] <port>` | `port <port> bw show` or maybe just `port <port> show`|
