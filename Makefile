@@ -59,11 +59,11 @@ else ifneq ($(strip $(MACHINE)),)
 	FRIENDLY_NAME := $(shell jq -er --arg machine "$(MACHINE)" '[.[] | select(.machine == $$machine)] | if length == 0 then error("MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR)") elif length == 1 then .[0].friendly_name else error("expected exactly one machine entry") end' $(MACHINE_DESCRIPTOR))
 	MACHINE_PCB_NAME := $(shell jq -er --arg machine "$(MACHINE)" '[.[] | select(.machine == $$machine)] | if length == 0 then error("MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR)") elif length == 1 then .[0].pcb else error("expected exactly one machine entry") end' $(MACHINE_DESCRIPTOR))
 	ifeq ($(strip $(FRIENDLY_NAME)),)
-	$(error MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR))
+    $(error MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR))
 	endif
 	MACHINE_SRC = machine/pcb/$(MACHINE_PCB_NAME).c
 	else
-	$(error Machine registry $(MACHINE_DESCRIPTOR) does not exist)
+    $(error Machine registry $(MACHINE_DESCRIPTOR) does not exist)
 	endif
 else
 	MACHINE_SRC =
@@ -208,6 +208,7 @@ $(CONFIG):
 SRCS = \
 	$(MACHINE_SRC) \
 	$(MACHINE_INIT_SRC) \
+	machine.c \
 	cmd_editor.c \
 	cmd_parser.c \
 	dhcp.c \
@@ -217,7 +218,6 @@ SRCS = \
 	sfp.c \
 	dns.c \
 	dns_cli.c \
-	sessions.c \
 	ntp.c \
 	ntp_cli.c \
 	syslog.c \
@@ -239,6 +239,7 @@ SRCS += \
 	rtl837x_pins.c\
 	rtl837x_port.c \
 	rtl837x_stp.c \
+	rtl837x_serdes.c \
 	rtl837x_lldp.c \
 	rtl837x_storm.c \
 	rtl837x_lacp.c \
@@ -248,6 +249,7 @@ SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
 	httpd/html_out.c \
+	httpd/sessions.c \
 	httpd/page_stp.c
 SRCS += \
 	uip/uip.c \
@@ -367,6 +369,7 @@ $(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
 	fi
 
 .PHONY: clean distclean all $(SUBDIRS) $(SUBDIRSCLEAN) create_build_dir
+.DELETE_ON_ERROR:
 
 # Every machine description is checked by compiling its selected PCB source.
 MACHINE_DEFS := $(shell jq -er 'if type == "array" then .[].machine else error("expected an array") end' $(MACHINE_REGISTRY))
