@@ -76,7 +76,7 @@
 | show current mgmt VLAN | `system mgmt-vlan show`  |
 | `vlan 2 d` | `vlan 2 remove` |
 | `vlan 2 <name>` | `vlan 2 name <name>` |
-| `vlan 2 <name> 1 2t 3` | `port 1 untagged 1; port 2 tagged 2; port 3 untagged 3` |
+| `vlan 2 <name> 1 2t 3` | `port 1 untagged 1; port 2 tagged 2; port 3 untagged 3`  also `port 1 remove-untagged 2; port 3 remove-tagged 4`|
 | `isolate [show]` | `port 2 isolation show`  or maybe just `port <port> show`|
 | `isolate [off]` | `port 2 isolation off` |
 | `isolate <port> <list of other port that the port can access>` | `port 2 isolation limit-to <list of ports>` |
