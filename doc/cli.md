@@ -22,7 +22,7 @@
 | `mtu show` | `port x show` |
 | `mtu 1 1500` | `port 1 mtu 1500` |
 | `syslog` | `system syslog show` |
-| `syslog [on\|off]` | `feature syslog on\|off` |
+| `syslog [on\|off]` | `system syslog on\|off` |
 | `syslog ip <0.0.0.0>` | `system syslog server 1.2.3.4` |
 | `syslog port <514>` | `system syslog port 514` |
 | `dns server <0.0.0.0>` | `system dns server 1.1.1.` |
