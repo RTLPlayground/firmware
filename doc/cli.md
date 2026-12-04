@@ -81,7 +81,7 @@
 | `isolate [off]` | `port 2 isolation off` |
 | `isolate <port> <list of other port that the port can access>` | `port 2 isolation limit-to <list of ports>` |
 | `mirror [status]` | `port 2 mirror-from show`  or maybe just `port <port> show`|
-| `mirror <monitor-port> <list of ports to mirror>` | `port 2 mirror-from <list of ports to mirror from>` and `port 2 mirror-from none` to disable |
+| `mirror <monitor-port> <list of ports to mirror>` | `port 2 mirror-from ports <list of ports to mirror from>` and `port 2 mirror-from none` to disable |
 | `lag show` | `lag 2 show` |
 | `lag <number> d` | `lag 2 remove` |
 | `lag <number> [lacp] <list of ports>` | `lag 2 [static\|lacp] 1 2 3 4` |
