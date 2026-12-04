@@ -338,6 +338,10 @@ var LANG = {
         sy_ntpint_err: "Poll interval must be 1-1440",
         sy_time_note: "The switch has no battery backed clock: the time is lost at every restart and set again from the NTP server once the network is up. Save to flash to keep the settings.",
         sy_sysport_err: "Syslog port must be 1-65535",
+        sy_snmp: "SNMP (read-only)",
+        sy_snmp_pw: "Password",
+        sy_snmp_pw_p: "read-only community",
+        sy_snmp_pw_err: "SNMP password: 1-20 printable ASCII characters, no spaces",
         sy_pw_len: "Password: 1-20 bytes",
         sy_pw_space: "Password cannot contain spaces",
         sy_pw_match: "Passwords do not match",
@@ -2421,6 +2425,8 @@ var CONF_CMDS = [
     /^syslog\s+(on|off)$/,
     /^syslog\s+ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+port\s+\d{1,5}$/,
+    /^snmp\s+(on|off)$/,
+    /^snmp\s+community\s+\S{1,20}$/,
     /^session\s+\d{1,5}$/,
     /^dns\s+server\s+(\d{1,3}\.){3}\d{1,3}(\s+(\d{1,3}\.){3}\d{1,3})?$/,
     /^ntp\s+(on|off)$/,
@@ -4794,6 +4800,7 @@ function sysLoad() {
         var sl = (S.info.syslog_server || "").split(":");
         if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
         if (sl[1]) $("sy-sysport").value = sl[1];
+        if (S.info.snmp !== undefined) $("sy-snmp").checked = !!S.info.snmp;
         if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
     }).catch(function() {});
     cfgReload();
@@ -4906,6 +4913,37 @@ $("sy-syslog").addEventListener("change", function() {
         cmds.push("syslog on");
     } else cmds.push("syslog off");
     postCmds(cmds).catch(function() {});
+});
+$("sy-snmp").addEventListener("change", function() {
+    var cmds = [],
+        el = this;
+    if (el.checked) {
+        var pw = $("sy-snmppw").value;
+        if (pw) {
+            if (!/^[\x21-\x7e]{1,20}$/.test(pw)) {
+                toast(t("sy_snmp_pw_err"), "err");
+                el.checked = false;
+                return;
+            }
+            cmds.push("snmp community " + pw);
+        }
+        cmds.push("snmp on");
+    } else cmds.push("snmp off");
+    postCmds(cmds).then(function() {
+        if (el.checked) $("sy-snmppw").value = "";
+    }).catch(function() {
+        el.checked = !el.checked;
+    });
+});
+$("sy-snmppw-apply").addEventListener("click", function() {
+    var pw = $("sy-snmppw").value;
+    if (!/^[\x21-\x7e]{1,20}$/.test(pw)) {
+        toast(t("sy_snmp_pw_err"), "err");
+        return;
+    }
+    postCmd("snmp community " + pw).then(function() {
+        $("sy-snmppw").value = "";
+    }).catch(function() {});
 });
 $("sy-sesstmo").addEventListener("change", function() {
     var v = +this.value;
@@ -5102,7 +5140,7 @@ tabHooks.system = {
 
 var CONF_OVERWRITE = [
     /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
-    /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
+    /^syslog\s+ip\b/, /^syslog\s+port\b/, /^snmp\s+community\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
@@ -5113,7 +5151,7 @@ var CONF_OVERWRITE = [
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
     /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
 ];
-var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(snmp)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();

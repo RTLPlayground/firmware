@@ -448,6 +448,12 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
             <input class="in" id="sy-sysip" style="flex:1;min-width:0;width:0" data-i18n-p="sy_sysip">
             <span class="small mut" data-i18n="sy_port">Port</span>
             <input class="in" id="sy-sysport" style="width:64px" type="number" min="1" max="65535"></div>
+          <label class="row" style="justify-content:space-between"><span data-i18n="sy_snmp">SNMP (read-only)</span>
+            <span class="switch"><input type="checkbox" id="sy-snmp"><i></i></span></label>
+          <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">
+            <span class="small mut" data-i18n="sy_snmp_pw">Community</span>
+            <input class="in" id="sy-snmppw" type="password" maxlength="20" style="flex:1;min-width:0;width:0" autocomplete="new-password" data-i18n-p="sy_snmp_pw_p">
+            <button class="ctl" id="sy-snmppw-apply" data-i18n="c_apply">Apply</button></div>
           <label class="row" style="justify-content:space-between"><span data-i18n="sy_sesstmo">Session timeout (s)</span>
             <input class="in" id="sy-sesstmo" style="width:80px" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
