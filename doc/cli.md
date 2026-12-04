@@ -72,7 +72,7 @@
 | `lacp off 1` | `lag 1 static <ports>` |
 | `pvid <port> <vid>` | `port 1 pvid 3` |
 | `vlan 2 show` | `vlan 2 show` |
-| `vlan 2 mgmt` | `system mgmt-vlan 2` |
+| `vlan 2 mgmt` | `system mgmt-vlan set 2` |
 | show current mgmt VLAN | `system mgmt-vlan show`  |
 | `vlan 2 d` | `vlan 2 remove` |
 | `vlan 2 <name>` | `vlan 2 name <name>` |
