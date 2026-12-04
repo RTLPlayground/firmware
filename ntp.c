@@ -25,7 +25,6 @@
 #define NTP_SEND	2
 #define NTP_WAIT	3
 
-extern __xdata uint8_t sfr_data[4];
 extern __xdata uint32_t second_counter;
 
 __xdata struct ntp_state ntp_state;
