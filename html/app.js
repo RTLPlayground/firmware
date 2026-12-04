@@ -3687,6 +3687,7 @@ function vlanRefresh() {
 
                 tr.onclick = function(e) {
                     e.preventDefault();
+                    $("vlr" + v.id)._apiData = null;
                     vlanLoad(v.id);
                 };
                 var l = h("a", {
