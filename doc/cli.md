@@ -27,8 +27,8 @@
 | `syslog port <514>` | `system syslog port 514` |
 | `dns server <0.0.0.0>` | `system dns server 1.1.1.` |
 | `dns lookup <record>` | `debug dns lookup 1.1.1.1` |
-| `time` | `system time show` |
-| `ntp` | `system ntp show` |
+| `time` | `feature ntp show` (includes time now) |
+| `ntp` | `feature ntp show` |
 | `ntp on` | `feature ntp on` |
 | `ntp off` | `feature ntp off` |
 | `ntp server` | `system ntp server 10.2.3.4` |
