@@ -2014,8 +2014,14 @@ void cmd_parser(void) __banked
 				igmp_setup();
 			else if (cmd_compare(1, "show"))
 				igmp_show();
+			else if (cmd_compare(1, "age") && cmd_words_len == 3 && atoi_short(cmd_words_b[2])
+				 && atoi_results_short && atoi_results_short <= 3600)
+				igmp_age = atoi_results_short;
+			else if (cmd_compare(1, "router-age") && cmd_words_len == 3 && atoi_short(cmd_words_b[2])
+				 && atoi_results_short && atoi_results_short <= 3600)
+				igmp_router_age = atoi_results_short;
 			else {
-				cmd_error("igmp on|off|show\n");
+				cmd_error("igmp on|off|show|age <1-3600 s>|router-age <1-3600 s>\n");
 			}
 		} else if (cmd_compare(0, "mac")) {
 			parse_mac_cmd();
