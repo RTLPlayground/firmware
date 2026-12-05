@@ -9,6 +9,16 @@ of the device just above the big label, might be covered by a QC sticker.
 
 ### Brands
 
+* FOXNEO FNS-1200 (non-PoE; different PCB from the FNS-1200P)
+
+  The `HISOURCE_HI_K0402WS_V3_0` image booted and served the web UI; DHCP
+  also acquired an address. Individual port speeds and other features have
+  not yet been tested. `FOXNEO_FNS_1200` uses the same PCB configuration.
+
+  <img src="photos/PCB-K0402W-V3.0/FOXNEO_FNS-1200_label.jpg" width="400" />
+
+  <img src="photos/PCB-K0402W-V3.0/FOXNEO_FNS-1200_flash.jpg" width="400" />
+
 * Hisource Hi-K0402WS
 
 <img src="photos/PCB-K0402W-V3.0/HiSource_HI-K0402WS.jpg" width="300" />
