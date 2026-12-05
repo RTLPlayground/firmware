@@ -207,6 +207,17 @@ void phy_config(uint8_t phy) __banked
 	print_byte(SFR_DATA_8);
 	print_byte(SFR_DATA_0);
 
+	// This is a temporaty fix
+	// For a non-N SOC with this reset is break the link between SOC and PHY.
+	// LED for the port is blinking very fast.
+	// For a N-version SOC this solve that fast blinking and restore the link.
+	if (machine_detected.isN) {
+		// Reset SERDES registers and circuit
+		phy_write(phy, PHY_MMD30, 0x758b, 0x0000);
+		delay(4);
+		phy_write(phy, PHY_MMD30, 0x758b, 0x0005);
+	}
+
 	delay(20);
 	// PHY configuration: External 8221B?
 	//	p081e.75f3:ffff P000100.1e0075f3:fffe
