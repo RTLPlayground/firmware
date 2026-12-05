@@ -1202,6 +1202,7 @@ void check_links(void)
 		}
 		cpy_4(linkbits_last, sfr_data);
 		linkbits_last_p89 = linkbits_p89;
+		leds_update_link_speed();
 
 		for (uint8_t sds = 0; sds < 2; sds++) {
 			if (change_sds[sds] != SDS_OFF)
