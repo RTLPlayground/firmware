@@ -91,7 +91,7 @@ $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUIL
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 # rtl837x_pins.c is compiled UNMODIFIED from the firmware tree.
-$(BUILDDIR)/test_gpio_exp: test_gpio_exp.c hw_mock.c $(SRCROOT)/rtl837x_pins.c hw_mock.h | $(BUILDDIR)
+$(BUILDDIR)/test_gpio_exp: test_gpio_exp.c hw_mock.c $(SRCROOT)/rtl837x_pins.c $(SRCROOT)/timer.c hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
 
 # httpd/httpd.c and uip/uip.c are compiled UNMODIFIED from the firmware tree;

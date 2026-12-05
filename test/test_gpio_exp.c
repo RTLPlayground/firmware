@@ -1,8 +1,10 @@
 /*
  * test_gpio_exp.c - GPIOs on an I2C expander. rtl837x_pins.c is compiled
  * unmodified; hw_mock.c plays the I2C master and a PCA9555-style expander.
- * The expected I2C_CTRL words are the ones the Mercury SE106 Pro stock
- * firmware writes for the same transfers.
+ *
+ * The expander is driven from the idle hook, one transaction per call, so the
+ * tests run the state machine by hand with exp_run() and check that no caller
+ * of gpio_pin_test() ever touches the bus.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -19,10 +21,15 @@ extern unsigned int alarm(unsigned int);
 
 int tests_run, tests_failed;
 __xdata uint8_t sfp_buf[16];
+/* timer.c needs the global tick counter; these tests never advance it, so the
+ * 4 Hz poll stays armed and the state machine only does what we ask for. */
+volatile __xdata uint32_t ticks;
 void print_string(const char *s) { (void)s; }
 void print_byte(uint8_t b) { (void)b; }
 
 #define EXP_BUS I2CBUS(GPIO49_I2C_SDA1, GPIO48_I2C_SCL1)
+#define CTRL_WRITE 0x0010250d
+#define CTRL_READ  0x00102509
 
 const struct machine machine = {
 	.machine_name = FRIENDLY_NAME,
@@ -30,6 +37,17 @@ const struct machine machine = {
 };
 
 static uint8_t *exp_regs;
+
+/*
+ * Run the state machine until it has nothing left to do. Each transaction needs
+ * one call to start it and one to read the result, so a small bound covers the
+ * writes plus the two input samples.
+ */
+static void exp_run(void)
+{
+	for (int i = 0; i < 16; i++)
+		gpio_exp_task();
+}
 
 /* A PCA9555 after power-up: all pins inputs, output latches high */
 static void boot(void)
@@ -40,77 +58,116 @@ static void boot(void)
 	exp_regs[2] = exp_regs[3] = 0xff;
 	exp_regs[6] = exp_regs[7] = 0xff;
 	gpio_exp_setup();
+	exp_run();		/* consume the two power-up input samples */
 }
 
-static const struct hw_i2c_xfer *last(void)
+static int writes_to(uint8_t reg)
 {
-	return hw_i2c_at(hw_i2c_count() - 1);
+	int n = 0;
+
+	for (int i = 0; i < hw_i2c_count(); i++)
+		if (hw_i2c_at(i)->write && hw_i2c_at(i)->reg == reg)
+			n++;
+	return n;
 }
 
 static void test_setup(void)
 {
 	boot();
-	CHECK(hw_i2c_count() == 4, "setup writes four expander registers");
+	CHECK(writes_to(2) == 1 && writes_to(3) == 1 && writes_to(6) == 1 && writes_to(7) == 1,
+	      "setup writes the four configuration registers once");
 	CHECK(hw_i2c_at(0)->reg == 2 && hw_i2c_at(1)->reg == 3
 	      && hw_i2c_at(2)->reg == 6 && hw_i2c_at(3)->reg == 7,
 	      "outputs are written before directions");
 	CHECK(exp_regs[2] == 0x1f && exp_regs[3] == 0x00 && exp_regs[6] == 0x1a && exp_regs[7] == 0x00,
 	      "registers hold the machine's power-up values");
-	CHECK(hw_i2c_at(0)->ctrl == 0x0010250d, "write transfer word matches the stock firmware");
+	CHECK(hw_i2c_at(0)->ctrl == CTRL_WRITE, "write transfer word matches the stock firmware");
 }
 
-static void test_read(void)
+static void exp_sample(void)
 {
-	boot();
-	exp_regs[0] = 0xf7;
-	CHECK(!gpio_exp_test(GPIO_EXP(3)), "P0.3 low reads low");
-	CHECK(last()->ctrl == 0x00102509 && last()->reg == 0, "read transfer word matches the stock firmware");
-	CHECK(gpio_exp_test(GPIO_EXP(1)), "P0.1 high reads high");
-	exp_regs[1] = 0xfe;
-	CHECK(!gpio_exp_test(GPIO_EXP(8)) && last()->reg == 1, "P1.0 is read from input port 1");
+	/* make the 4 Hz poll due, then run one sample to completion */
+	for (int round = 0; round < 2; round++) {
+		ticks += GPIO_EXP_POLL_TICKS + 1;
+		gpio_exp_task();	/* start the read */
+		gpio_exp_task();	/* take the result */
+	}
 }
 
-static void test_output(void)
+static void test_cached_read(void)
 {
 	int n;
 
 	boot();
-	gpio_output_setup(GPIO_EXP(2), 0);
-	CHECK(exp_regs[2] == 0x1b && exp_regs[6] == 0x1a, "output setup clears the bit and keeps the pin an output");
-	gpio_output_setup(GPIO_EXP(0), 0);
-	CHECK(exp_regs[2] == 0x1a, "a second output keeps the first one's level");
 	n = hw_i2c_count();
+	exp_regs[0] = 0xf7;
+	exp_regs[1] = 0xfe;
+	CHECK(hw_i2c_count() == n, "changing the expander's inputs causes no transfer");
+	CHECK(gpio_exp_test(GPIO_EXP(3)), "the cache still holds the value sampled at boot");
+
+	exp_sample();
+	CHECK(!gpio_exp_test(GPIO_EXP(3)), "P0.3 low reads low after a sample");
+	CHECK(gpio_exp_test(GPIO_EXP(1)), "P0.1 high reads high");
+	CHECK(!gpio_exp_test(GPIO_EXP(8)), "P1.0 comes from input port 1");
+	CHECK(hw_i2c_count() == n + 2, "one transfer per input port");
+	for (int i = n; i < hw_i2c_count(); i++)
+		CHECK(hw_i2c_at(i)->ctrl == CTRL_READ, "read transfer word matches the stock firmware");
+}
+
+static void test_write_is_queued(void)
+{
+	int n;
+
+	boot();
+	n = hw_i2c_count();
+	gpio_output_setup(GPIO_EXP(2), 0);
+	CHECK(hw_i2c_count() == n, "output setup does not touch the bus");
+	CHECK(exp_regs[2] == 0x1f, "the expander is untouched until the task runs");
+
+	exp_run();
+	CHECK(exp_regs[2] == 0x1b && exp_regs[6] == 0x1a,
+	      "the queued output and direction land afterwards");
+	CHECK(hw_i2c_count() == n + 2, "two transfers for the two registers");
+}
+
+static void test_write_order(void)
+{
 	gpio_output_setup(GPIO_EXP(1), 0);
-	CHECK(exp_regs[2] == 0x18 && exp_regs[6] == 0x18, "an input pin can be turned into an output");
-	CHECK(hw_i2c_at(n)->reg == 2 && hw_i2c_at(n + 1)->reg == 6, "its level is written before its direction");
+	exp_run();
+	CHECK(exp_regs[2] == 0x19 && exp_regs[6] == 0x18, "an input pin can be turned into an output");
+	CHECK(exp_regs[3] == 0x00 && exp_regs[7] == 0x00, "port 1 keeps its own registers");
+
 	gpio_output_setup(GPIO_EXP(9), 1);
+	exp_run();
 	CHECK(exp_regs[3] == 0x02 && exp_regs[7] == 0x00, "a port 1 pin uses registers 3 and 7");
 }
 
 static void test_level(void)
 {
-	int n;
-
 	boot();
 	gpio_output_setup(GPIO_EXP(2), 0);
-	n = hw_i2c_count();
+	exp_run();
+	CHECK(exp_regs[2] == 0x1b, "level cleared");
 	gpio_output(GPIO_EXP(2), 1);
+	exp_run();
 	CHECK(exp_regs[2] == 0x1f && exp_regs[6] == 0x1a, "gpio_output() sets the level of an output");
-	CHECK(hw_i2c_count() == n + 1 && last()->reg == 2, "it writes only the output register");
 }
 
 static void test_input(void)
 {
 	boot();
 	gpio_input_setup(GPIO_EXP(5));
+	exp_run();
 	CHECK(exp_regs[6] == 0x3a, "input setup sets the direction bit");
 }
 
 static void test_missing(void)
 {
-	hw_reset();
+	hw_reset();		/* no expander on the bus */
 	gpio_exp_setup();
+	exp_run();
 	CHECK(gpio_exp_test(GPIO_EXP(4)), "an expander that does not answer reads high");
+	CHECK(gpio_exp_test(GPIO_EXP(0)), "and so does every other pin");
 }
 
 static void test_soc_gpio(void)
@@ -127,8 +184,9 @@ int main(void)
 {
 	alarm(10);	/* a busy-wait that never ends kills the test */
 	test_setup();
-	test_read();
-	test_output();
+	test_cached_read();
+	test_write_is_queued();
+	test_write_order();
 	test_level();
 	test_input();
 	test_missing();

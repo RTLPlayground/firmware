@@ -95,7 +95,12 @@ void gpio_output(uint8_t pin, __xdata bool initial_val) __banked;
 void gpio_set_pull_mode(uint8_t pin, uint8_t mode) __banked;
 
 /* Write the machine's power-up values to the I2C GPIO expander */
+/* The expander is polled from the idle hook; one transaction per pass. */
+#define GPIO_EXP_POLL_TICKS		(SYS_TICK_HZ / 4)	/* resample at 4 Hz */
+#define GPIO_EXP_IO_TICKS		(SYS_TICK_HZ / 10)	/* guard on one transfer */
+
 void gpio_exp_setup(void) __banked;
+void gpio_exp_task(void) __banked;
 
 /* Level of an expander pin, high if the expander does not answer */
 bool gpio_exp_test(uint8_t pin) __banked;

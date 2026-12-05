@@ -1326,6 +1326,7 @@ void idle(void)
 		print_cmd_prompt();
 	}
 	health_phase(HEALTH_PH_CMD);
+	gpio_exp_task();
 }
 
 
