@@ -15,6 +15,13 @@ jobs:
       image: debian:trixie
 
     steps:
+      - name: Install dependencies
+        run: |
+          apt update
+          apt install make gcc g++ git pkg-config bison flex libboost-dev patch bzip2 curl ca-certificates xxd jq python-is-python3 libjson-c-dev zlib1g-dev -y
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/branch"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/main"
+
       - uses: actions/checkout@v6
         with:
           path: branch
@@ -24,10 +31,6 @@ jobs:
           path: main
           ref: main
 
-      - name: Install dependencies
-        run: |
-          apt update
-          apt install make gcc g++ pkg-config bison flex libboost-dev patch bzip2 curl ca-certificates xxd jq python-is-python3 libjson-c-dev zlib1g-dev -y
       - name: Cache the patched SDCC
         uses: actions/cache@v4
         with:
@@ -56,28 +59,8 @@ jobs:
 
       - name: Build firmware for all machines
         if: github.event_name == 'push' && github.event.ref == 'refs/heads/main' && !github.event.deleted
-        shell: bash
         working-directory: branch
-        run: |
-          machine_list=$(jq -er '.[].machine' machine/machines.json)
-          mapfile -t machines <<< "$machine_list"
-          mkdir firmware-artifacts
-          revision=${GITHUB_SHA:0:12}
-          timestamp=$(jq -er '.head_commit.timestamp' "$GITHUB_EVENT_PATH")
-          SOURCE_DATE_EPOCH=$(date -u -d "$timestamp" +%s)
-          export SOURCE_DATE_EPOCH
-          jobs=$(nproc)
-          # Make relies on serial order for the version header and host-tool directories.
-          make GIT_VERSION="$revision" version.h
-          for machine in "${machines[@]}"; do
-            image="firmware-artifacts/rtlplayground-$revision-$machine.bin"
-            mkdir -p "tools/output/$machine"
-            make -j"$jobs" CI=1 MACHINE="$machine" GIT_VERSION="$revision" OUTPUT="$image"
-            "tools/output/$machine/crc_calculator" --verify "$image"
-          done
-          images=(firmware-artifacts/*.bin)
-          [[ ${#images[@]} -eq ${#machines[@]} ]]
-          echo "Built ${#images[@]} firmware images in $SECONDS seconds."
+        run: make -j"$(nproc)" firmware_all CI=1 OUTPUT_DIR=firmware-artifacts
 
       - name: Upload firmware archive
         if: github.event_name == 'push' && github.event.ref == 'refs/heads/main' && !github.event.deleted

@@ -118,7 +118,7 @@ endif
 CONFIG_STAMP := $(BUILDDIR)/.config
 VERSION_HEADER := version.h
 
-GIT_VERSION := $(shell git rev-parse --short HEAD)
+GIT_VERSION := $(shell git rev-parse --short$(if $(filter firmware_all,$(MAKECMDGOALS)),=12) HEAD)
 ifeq ($(shell git status --porcelain --untracked-files=no),)
 else
 	GIT_VERSION := $(GIT_VERSION)-dirty
@@ -341,6 +341,8 @@ $(CONFIG_STAMP): FORCE | create_build_dir
 $(BUILDDIR)/%.rel: %.c $(CCFLAGS_STAMP) | create_build_dir html_data.h
 	$(CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
 
+$(BUILDDIR)/cmd_parser.rel $(BUILDDIR)/httpd/page_impl.rel $(BUILDDIR)/rtl837x_lldp.rel: $(VERSION_HEADER)
+
 ifneq ($(strip $(MACHINE_DESCRIPTOR)),)
 $(BUILDDIR)/machine/pcb/$(MACHINE_PCB_NAME).rel: $(MACHINE_DESCRIPTOR)
 endif
@@ -371,9 +373,27 @@ $(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
 .PHONY: clean distclean all $(SUBDIRS) $(SUBDIRSCLEAN) create_build_dir
 .DELETE_ON_ERROR:
 
-# Every machine description is checked by compiling its selected PCB source.
 MACHINE_DEFS := $(shell jq -er 'if type == "array" then .[].machine else error("expected an array") end' $(MACHINE_REGISTRY))
 
+.PHONY: firmware_all firmware_verify
+firmware_all: OUTPUT_DIR = output/firmware
+firmware_all: $(MACHINE_REGISTRY)
+	@test -n "$(MACHINE_DEFS)" || { echo "ERROR: No machine entries found in $(MACHINE_REGISTRY)." >&2; exit 1; }
+	@test -n "$(GIT_VERSION)" || { echo "ERROR: Cannot determine firmware revision. Set GIT_VERSION or build from Git." >&2; exit 1; }
+	@mkdir -p -- "$(OUTPUT_DIR)"
+	@set -e; \
+	for machine in $(MACHINE_DEFS); do \
+		$(MAKE) firmware_verify MACHINE="$$machine" GIT_VERSION="$(GIT_VERSION)" \
+			OUTPUT="$(OUTPUT_DIR)/rtlplayground-$(GIT_VERSION)-$$machine.bin"; \
+	done
+	@set -- "$(OUTPUT_DIR)"/*.bin; \
+	test "$$#" -eq "$(words $(MACHINE_DEFS))" || { echo "ERROR: Expected $(words $(MACHINE_DEFS)) firmware images in $(OUTPUT_DIR). Use a clean output directory." >&2; exit 1; }; \
+	echo "Verified $$# firmware images in $(OUTPUT_DIR)."
+
+firmware_verify: all
+	tools/$(BUILDDIR)/crc_calculator --verify "$(OUTPUT)"
+
+# Every machine description is checked by compiling its selected PCB source.
 .PHONY: machine_check
 machine_check: $(SDCC) $(MACHINE_REGISTRY)
 	@mkdir -p $(BUILDDIR)/tmp
