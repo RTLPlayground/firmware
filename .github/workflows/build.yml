@@ -15,6 +15,13 @@ jobs:
       image: debian:trixie
 
     steps:
+      - name: Install dependencies
+        run: |
+          apt update
+          apt install make gcc g++ git pkg-config bison flex libboost-dev patch bzip2 curl ca-certificates xxd jq python-is-python3 libjson-c-dev zlib1g-dev -y
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/branch"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/main"
+
       - uses: actions/checkout@v6
         with:
           path: branch
@@ -24,10 +31,6 @@ jobs:
           path: main
           ref: main
 
-      - name: Install dependencies
-        run: |
-          apt update
-          apt install make gcc g++ pkg-config bison flex libboost-dev patch bzip2 curl ca-certificates xxd jq python-is-python3 libjson-c-dev zlib1g-dev -y
       - name: Cache the patched SDCC
         uses: actions/cache@v4
         with:
@@ -53,3 +56,16 @@ jobs:
       - name: Calculate bank growth
         run: |
           bash branch/tools/bank_occupancy.sh KP_9000_6XHML_X2 /tmp/main /tmp/branch >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build firmware for all machines
+        if: github.event_name == 'push' && github.event.ref == 'refs/heads/main' && !github.event.deleted
+        working-directory: branch
+        run: make -j"$(nproc)" firmware_all CI=1 OUTPUT_DIR=firmware-artifacts
+
+      - name: Upload firmware archive
+        if: github.event_name == 'push' && github.event.ref == 'refs/heads/main' && !github.event.deleted
+        uses: actions/upload-artifact@v7
+        with:
+          name: rtlplayground-firmware-${{ github.sha }}
+          path: branch/firmware-artifacts/*.bin
+          if-no-files-found: error
