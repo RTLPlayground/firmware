@@ -53,3 +53,36 @@ jobs:
       - name: Calculate bank growth
         run: |
           bash branch/tools/bank_occupancy.sh KP_9000_6XHML_X2 /tmp/main /tmp/branch >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build firmware for all machines
+        if: github.event_name == 'push' && github.event.ref == 'refs/heads/main' && !github.event.deleted
+        shell: bash
+        working-directory: branch
+        run: |
+          machine_list=$(jq -er '.[].machine' machine/machines.json)
+          mapfile -t machines <<< "$machine_list"
+          mkdir firmware-artifacts
+          revision=${GITHUB_SHA:0:12}
+          timestamp=$(jq -er '.head_commit.timestamp' "$GITHUB_EVENT_PATH")
+          SOURCE_DATE_EPOCH=$(date -u -d "$timestamp" +%s)
+          export SOURCE_DATE_EPOCH
+          jobs=$(nproc)
+          # Make relies on serial order for the version header and host-tool directories.
+          make GIT_VERSION="$revision" version.h
+          for machine in "${machines[@]}"; do
+            image="firmware-artifacts/rtlplayground-$revision-$machine.bin"
+            mkdir -p "tools/output/$machine"
+            make -j"$jobs" CI=1 MACHINE="$machine" GIT_VERSION="$revision" OUTPUT="$image"
+            "tools/output/$machine/crc_calculator" --verify "$image"
+          done
+          images=(firmware-artifacts/*.bin)
+          [[ ${#images[@]} -eq ${#machines[@]} ]]
+          echo "Built ${#images[@]} firmware images in $SECONDS seconds."
+
+      - name: Upload firmware archive
+        if: github.event_name == 'push' && github.event.ref == 'refs/heads/main' && !github.event.deleted
+        uses: actions/upload-artifact@v7
+        with:
+          name: rtlplayground-firmware-${{ github.sha }}
+          path: branch/firmware-artifacts/*.bin
+          if-no-files-found: error
