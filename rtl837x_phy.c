@@ -183,22 +183,29 @@ void phy_config_8261(uint8_t phy) __banked
 
 void phy_config(uint8_t phy) __banked
 {
-	print_string("\r\nphy_config: ");
-	write_char('0' + phy);
-	print_string(", PHY_ID: 0x");
-	phy_read(phy, PHY_MMD_AN, 02);
-	print_byte(SFR_DATA_8);
-	print_byte(SFR_DATA_0);
+	print_string("\r\nphy_config called\r\nRTL8221 ID: ");
+
+	// Tries to access the PHY after a hardware reset and readout the PHYID.
+	// PHY should be accessible within the reset-time-window.
+	// Errors out when time-window passed, or PHYID is wrong after the time-window.
+	while(1) {
+		phy_read(phy, PHY_MMD_AN, 02);
+		if (SFR_DATA_U16 == 0x001c)
+			break;
+		if (timer_expired(&rtl8224_release)) {
+			if (SFR_DATA_U16 == 0xFFFF) {
+				print_string("\r\nRTL8221 not responding\r\n");
+			} else {
+				print_short(SFR_DATA_U16);
+				print_string("\r\nInvalid RTL8221 PHY ID!\r\n");
+			}
+			return;
+		}
+	}
+	print_short(SFR_DATA_U16);
 	phy_read(phy, PHY_MMD_AN, 03);
 	print_byte(SFR_DATA_8);
 	print_byte(SFR_DATA_0);
-
-	// TODO: Why this is needed, without this reset the led is blinking fast and not real-link
-	// Only needed called once.
-	// Reset SERDES register
-	phy_write(phy, PHY_MMD30, 0x758b, 0x0001);
-	delay(20);
-	phy_write(phy, PHY_MMD30, 0x758b, 0x0005);
 
 	delay(20);
 	// PHY configuration: External 8221B?
