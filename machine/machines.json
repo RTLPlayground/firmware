@@ -393,5 +393,10 @@
     "machine": "TP_LINK_TL_SG108S_M2",
     "friendly_name": "TP-Link TL-SG108S-M2",
     "pcb": "2000000873"
+  },
+  {
+    "machine": "NPA_AP_7024_2_5G",
+    "friendly_name": "NPA AP-7024-2.5G",
+    "pcb": "F7005_2_5GPOE_V1_0"
   }
 ]
