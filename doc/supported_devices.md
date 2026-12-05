@@ -1,5 +1,5 @@
 # Supported Hardware
-The following devices have been tested and are fully working unless otherwise noted:
+The following devices have been tested and are fully working:
 
 | Brand    | Type            | Managed | PCB                                                                                   | Flash | Ports |
 |----------|-----------------|---------|---------------------------------------------------------------------------------------|-------|-------|

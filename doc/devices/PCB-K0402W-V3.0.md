@@ -11,17 +11,10 @@ of the device just above the big label, might be covered by a QC sticker.
 
 * FOXNEO FNS-1200 (non-PoE; different PCB from the FNS-1200P)
 
-  The `FOXNEO_FNS_1200` target was installed through the web UI and
-  returned on DHCP after reboot. The tested unit has an RTL8372N. All four
-  RJ45 ports linked at 2.5 Gbps and showed amber LEDs. RJ45 ports 3 and 4 also
-  linked at 1 Gbps. Both SFP+ ports linked and passed traffic at 10 Gbps
-  with a DAC. Untagged VLAN forwarding and isolation were verified between
-  RJ45 ports 3 and 4.
-
-  The front-panel selector was tested in both directions. In the alternate
-  position, the switch continued forwarding traffic and the RTLPlayground
-  web UI stopped responding. Returning the selector restored the web UI
-  on DHCP. The alternate image was not identified over UART.
+  On the tested FNS-1200, the front-panel selector in the **VLAN** position
+  boots RTLPlayground when it is installed on that side. In the other position,
+  the switch continued forwarding traffic and the RTLPlayground web UI was
+  unavailable.
 
   <img src="photos/PCB-K0402W-V3.0/FOXNEO_FNS-1200_label.jpg" width="400" />
 
