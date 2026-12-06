@@ -215,8 +215,8 @@ void cmd_parse_system(void) {
 		cmd_parse_system_mgmt_vlan();
 	} else if (cmd_compare(1, "ntp")) {
 		cmd_parse_system_ntp();
-	} else if (cmd_compare(1, "passwd")) {
-		cmd_parse_system_passwd();
+	} else if (cmd_compare(1, "password")) {
+		cmd_parse_system_password();
 	} else if (cmd_compare(1, "reboot")) {
 		cmd_parse_system_reboot();
 	} else if (cmd_compare(1, "session-timeout")) {

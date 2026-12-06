@@ -336,21 +336,19 @@ void cmd_parse_system_ntp_server(void) {
 }
 
 
-void cmd_parse_system_passwd(void) {
+void cmd_parse_system_password(void) {
     if (cmd_words_len < 3)
         return;
 
-    // cmd_words_len can be more if a SPACE in the password.
-
+    // cmd_words_len can be more if a SPACE in the password
     uint8_t i = cmd_words_b[2];
-    uint8_t c = 0;
     uint8_t j = 0;
-    do {
-        c = cmd_buffer[i++];
-        passwd[j++] = c;
-    } while (c != NUL && j < 20);
-    passwd[j] = NUL;
-
+    while (cmd_buffer[i + j] != NUL) {
+        if (j == sizeof(passwd) - 1)
+            return;
+        ++j;
+    }
+    memcpy(passwd, &cmd_buffer[i], j + 1);
     /* Logins made with the old password end here. With one session the next
      * login pushed a leftover one out; with several it would stay valid. */
     session_init();
