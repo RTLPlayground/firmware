@@ -31,22 +31,11 @@
 #include "cmd_parse_0_back_compat.h"
 
 
+void cmd_parse_history(void);
 void cmd_history_save(void);
-void cmd_parse_phyget(void);
-void cmd_parse_physet(void);
-void cmd_parse_regget(void);
-void cmd_parse_regset(void);
-void cmd_parse_rnd(void);
-void cmd_parse_sdsget(void);
-void cmd_parse_sds(void);
-void cmd_parse_sdsset(void);
-void cmd_parse_storm(void);
-void cmd_parse_syslog(void);
-
 void clear_command_history(void) __banked;
 void print_sw_version(void) __banked;
-
-
+void print_temps(void);
 void cmd_parse_debug(void);
 void cmd_parse_feature(void);
 void cmd_parse_lag(void);
