@@ -524,16 +524,7 @@ void cmd_parse_port__(void)
 	print_string("Logical Port: "); print_byte(phy_settings.port); write_char('\n');
 	phy_settings.duplex = PHY_DUPLEX_BOTH;
 
-	if (cmd_compare(2, "show")) {
-		print_string("Name: ");
-		print_string_x(port_names[phy_settings.port]);
-		if (port_to_sds_usage(phy_settings.port) != SDS_SFP) {
-			phy_show(phy_settings.port);
-		} else {
-			write_char('\n');
-		}
-		port_media_show(phy_settings.port);
-	} else if (cmd_compare(2, "name")) {
+	if (cmd_compare(2, "name")) {
 		uint8_t i = 0;
 		while ( cmd_words_len > 3 && (i < PORT_NAME_SIZE-1) && (cmd_buffer[cmd_words_b[3] + i] != NUL) ) {
 			port_names[phy_settings.port][i] = name_char(cmd_buffer[cmd_words_b[3] + i]);
@@ -553,13 +544,6 @@ void cmd_parse_port__(void)
 		} else {
 			cmd_error("Unknown port <port> lldp [block|permit] command\n");
 		}
-	} else if (port_to_sds_usage(phy_settings.port) == SDS_SFP) {
-		print_string(" is SFP no PHY information available.\n");
-	} else if (cmd_compare(2, "cabletest")) {
-		if (cmd_words_len > 3 && cmd_compare(3, "show"))
-			cabletest_show();
-		else
-			cabletest_run(phy_settings.port);
 	} else if (cmd_compare(2, "10m")) {
 		print_string(" 10M\n");
 		phy_settings.speed = PHY_SPEED_10M;
