@@ -21,7 +21,7 @@ void cmd_parse_system_ntp(void);
 void cmd_parse_system_ntp_interval(void);
 void cmd_parse_system_ntp_timezone(void);
 void cmd_parse_system_ntp_server(void);
-void cmd_parse_system_passwd(void);
+void cmd_parse_system_password(void);
 void cmd_parse_system_reboot(void);
 void cmd_parse_system_session_timeout(void);
 void cmd_parse_system_syslog(void);

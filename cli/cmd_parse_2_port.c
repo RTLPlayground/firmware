@@ -256,7 +256,6 @@ void cmd_parse_port_NUMBER_stp(void)
 		return;
 
 	parse_and_set_stp_state(phy_settings.port);
-	cmd_status = CMD_OK;
 }
 
 // port 1 stp-edge [on|auto|off]
@@ -266,7 +265,6 @@ void cmd_parse_port_NUMBER_stp_edge(void)
 		return;
 
 	parse_and_set_stp_edge(phy_settings.port);
-	cmd_status = CMD_OK;
 }
 
 // port 1 stp-cost [auto|1234]
@@ -276,7 +274,6 @@ void cmd_parse_port_NUMBER_stp_cost(void)
 		return;
 
 	parse_and_set_stp_port_cost(phy_settings.port);
-	cmd_status = CMD_OK;
 }
 
 // port 1 stp-p2p [on|auto|off]
@@ -286,7 +283,6 @@ void cmd_parse_port_NUMBER_stp_p2p(void)
 		return;
 
 	parse_and_set_stp_p2p(phy_settings.port);
-	cmd_status = CMD_OK;
 }
 
 // port 1 stp-priority 1234
@@ -295,7 +291,6 @@ void cmd_parse_port_NUMBER_stp_priority(void)
 	if (cmd_words_len < 4)
 		return;
 	parse_and_set_stp_priority(phy_settings.port);
-	cmd_status = CMD_OK;
 }
 
 // port 1 stp-guard [bpdu|root|none]
@@ -304,7 +299,6 @@ void cmd_parse_port_NUMBER_stp_guard(void)
 	if (cmd_words_len < 4)
 		return;
 	parse_and_set_stp_guard(phy_settings.port);
-	cmd_status = CMD_OK;
 }
 
 // port 1 stp-filter [on|off]
@@ -313,7 +307,6 @@ void cmd_parse_port_NUMBER_stp_filter(void)
 	if (cmd_words_len < 4)
 		return;
 	parse_and_set_stp_filter(phy_settings.port);
-	cmd_status = CMD_OK;
 }
 
 // port 1 pvid 4
@@ -329,6 +322,7 @@ void cmd_parse_port_NUMBER_pvid(void)
 	port_pvid_set(phy_settings.port, atoi_results_short);
 	cmd_status = CMD_OK;
 }
+
 // port 1 untagged 3
 void cmd_parse_port_NUMBER_untagged(void)
 {

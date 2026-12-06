@@ -28,6 +28,7 @@ void parse_and_set_stp_port_cost(uint8_t port)
 		return;
 
 	stp_pcost[port] = stp_cli_cost;
+	cmd_status = CMD_OK;
 }
 
 void parse_and_set_stp_state(uint8_t port)
@@ -46,6 +47,7 @@ void parse_and_set_stp_state(uint8_t port)
 		if (stp_enabled)
 			stp_port_mcheck(port);
 	}
+	cmd_status = CMD_OK;
 }
 
 void parse_and_set_stp_edge(uint8_t port)
@@ -63,7 +65,7 @@ void parse_and_set_stp_edge(uint8_t port)
 		stp_pflags[port] |= STP_PF_ADMEDGE | STP_PF_OPEREDGE;
 	else if (cmd_compare(3, "auto"))
 		stp_pflags[port] |= STP_PF_AUTOEDGE;
-
+	cmd_status = CMD_OK;
 }
 
 void parse_and_set_stp_p2p(uint8_t port)
@@ -74,6 +76,7 @@ void parse_and_set_stp_p2p(uint8_t port)
 		stp_pp2p[port] = 1;
 	else if (cmd_compare(3, "off"))
 		stp_pp2p[port] = 2;
+	cmd_status = CMD_OK;
 }
 
 void parse_and_set_stp_priority(uint8_t port)
@@ -83,6 +86,7 @@ void parse_and_set_stp_priority(uint8_t port)
 	if (atoi_results_u8 > 240 || (atoi_results_u8 & 0x0f))
 		return;
 	stp_pprio[port] = atoi_results_u8;
+	cmd_status = CMD_OK;
 }
 
 void parse_and_set_stp_guard(uint8_t port)
@@ -102,6 +106,7 @@ void parse_and_set_stp_guard(uint8_t port)
 		stp_pflags[port] &= ~STP_PF_TRIPPED;
 		stp_port_admin(port);
 	}
+	cmd_status = CMD_OK;
 }
 
 void parse_and_set_stp_filter(uint8_t port)
@@ -110,4 +115,5 @@ void parse_and_set_stp_filter(uint8_t port)
 		stp_pflags[port] |= STP_PF_FILTER;
 	else if (cmd_compare(3, "off"))
 		stp_pflags[port] &= ~STP_PF_FILTER;
+	cmd_status = CMD_OK;
 }
