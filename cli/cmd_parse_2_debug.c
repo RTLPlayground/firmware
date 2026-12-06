@@ -98,23 +98,173 @@ void cmd_parse_debug_gpio(void) {
 }
 
 void cmd_parse_debug_phyget(void) {
-    cmd_parse_phyget();
+    __xdata uint8_t phy_id, dev_id, hex_size;
+    __xdata uint16_t reg;
+
+    if (cmd_words_len != 5)
+        return;
+
+    if (!atoi_byte(cmd_words_b[2]))
+        return;
+    phy_id = atoi_results_u8;
+
+
+    if (!atoi_byte(cmd_words_b[3]))
+        return;
+    dev_id = atoi_results_u8;
+
+    hex_size = atoi_hex(cmd_words_b[4]);
+    if (hex_size == 0 || hex_size > 2)
+        return;
+
+    reg = hexvalue[0];
+    if (hex_size == 2) {
+        reg <<= 8;
+        reg |= hexvalue[1];
+    }
+
+    print_string("PHYGET: ");
+    itoa(phy_id);
+    print_string(":");
+    itoa(dev_id);
+    print_string(".");
+    print_short(reg);
+    print_string(": VAL: ");
+
+    phy_read(phy_id, dev_id, reg);
+    print_phy_data();
+    write_char('\n');
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_physet(void) {
-    cmd_parse_physet();
+    __xdata uint8_t phy_id, dev_id, hex_size;
+    __xdata uint16_t reg, val;
+
+    if (cmd_words_len != 6)
+        return;
+
+    if (!atoi_byte(cmd_words_b[2]))
+        return;
+
+    phy_id = atoi_results_u8;
+
+    if (!atoi_byte(cmd_words_b[3]))
+        return;
+
+    dev_id = atoi_results_u8;
+
+    hex_size = atoi_hex(cmd_words_b[4]);
+    if (hex_size == 0 || hex_size > 2)
+        return;
+
+    reg = hexvalue[0];
+    if (hex_size == 2) {
+        reg <<= 8;
+        reg |= hexvalue[1];
+    }
+
+    hex_size = atoi_hex(cmd_words_b[5]);
+    if (hex_size == 0 || hex_size > 2)
+        return;
+
+    val = hexvalue[0];
+    if (hex_size == 2) {
+        val <<= 8;
+        val |= hexvalue[1];
+    }
+
+    print_string("PHYSET: ");
+    itoa(phy_id);
+    print_string(":");
+    itoa(dev_id);
+    print_string(".");
+    print_short(reg);
+    print_string(": VAL: ");
+
+    phy_write(phy_id, dev_id, reg, val);
+
+    print_short(val);
+    write_char('\n');
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_regget(void) {
-    cmd_parse_regget();
+    if (cmd_words_len != 3)
+        return;
+
+    uint8_t hex_size = atoi_hex(cmd_words_b[2]);
+
+    if (hex_size == 0 || hex_size > 2)
+        return;
+
+    uint16_t reg = hexvalue[0];
+    if (hex_size == 2) {
+        reg <<= 8;
+        reg |= hexvalue[1];
+    }
+
+    print_string("REGGET: ");
+    print_short(reg);
+    print_string(": VAL: ");
+
+    reg_read_m(reg);
+    print_sfr_data();
+    write_char('\n');
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_regset(void) {
-    cmd_parse_regset();
+    if (cmd_words_len != 4)
+        return;
+
+    uint8_t hex_size = atoi_hex(cmd_words_b[2]);
+    if (hex_size == 0 || hex_size > 2)
+        return;
+
+    uint16_t reg = hexvalue[0];
+    if (hex_size == 2) {
+        reg <<= 8;
+        reg |= hexvalue[1];
+    }
+
+    hex_size = atoi_hex(cmd_words_b[3]);
+    if (hex_size == 0 || hex_size > 4)
+        return;
+
+    // zero sfr memory data
+    sfr_set_zero();
+
+    // copy data over sfr memory
+    uint8_t offset = 4 - hex_size;
+    while(hex_size) {
+        hex_size -= 1;
+        sfr_data[offset + hex_size] = hexvalue[hex_size];
+    }
+    print_string("REGSET: ");
+    print_short(reg);
+
+    reg_write_m(reg);
+
+    print_string(": VAL: ");
+    print_sfr_data();
+    write_char('\n');
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_rnd(void) {
-    cmd_parse_rnd();
+    // In order to get a new random numner, this bit has to be set each time!
+    reg_bit_set(RTL837X_RLDP_RLPP, RLDP_RND_EN);
+    reg_read_m(RTL837X_RAND_NUM1);
+    print_byte(sfr_data[2]);
+    print_byte(sfr_data[3]);
+    reg_read_m(RTL837X_RAND_NUM0);
+    print_byte(sfr_data[0]);
+    print_byte(sfr_data[1]);
+    print_byte(sfr_data[2]);
+    print_byte(sfr_data[3]);
+    write_char('\n');
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_sds(void) {
@@ -124,9 +274,84 @@ void cmd_parse_debug_sds(void) {
 }
 
 void cmd_parse_debug_sdsget(void) {
-    cmd_parse_sdsget();
+    __xdata uint8_t sds_id, page, reg, hex_size;
+
+	if (cmd_words_len != 5)
+		return;
+
+	if (!atoi_byte(cmd_words_b[2]))
+		return;
+
+	sds_id = atoi_results_u8;
+
+	hex_size = atoi_hex(cmd_words_b[3]);
+	if (hex_size != 1)
+		return;
+	page = hexvalue[0];
+
+	hex_size = atoi_hex(cmd_words_b[4]);
+	if (hex_size != 1)
+		return;
+	reg = hexvalue[0];
+
+	print_string("SDSGET: ");
+	itoa(sds_id);
+	print_string(":0x");
+	print_byte(page);
+	print_string(":0x");
+	print_byte(reg);
+	print_string(": VAL: ");
+
+	sds_read(sds_id, page, reg);
+	print_phy_data();
+	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_sdsset(void) {
-    cmd_parse_sdsset();
+    __xdata uint8_t sds_id, page, reg, hex_size;
+    __xdata uint16_t val;
+
+    if (cmd_words_len != 6)
+        return;
+
+    if (!atoi_byte(cmd_words_b[2]))
+        return;
+
+    sds_id = atoi_results_u8;
+
+    hex_size = atoi_hex(cmd_words_b[3]);
+    if (hex_size != 1)
+        return;
+
+    page = hexvalue[0];
+
+    hex_size = atoi_hex(cmd_words_b[4]);
+    if (hex_size != 1)
+        return;
+    reg = hexvalue[0];
+
+    hex_size = atoi_hex(cmd_words_b[5]);
+    if (hex_size == 0 || hex_size > 2)
+        return;
+
+    val = hexvalue[0];
+    if (hex_size == 2) {
+        val <<= 8;
+        val |= hexvalue[1];
+    }
+
+    print_string("SDSSET: ");
+    itoa(sds_id);
+    print_string(":0x");
+    print_byte(page);
+    print_string(":0x");
+    print_byte(reg);
+    print_string(": VAL: ");
+
+    sds_write_v(sds_id, page, reg, val);
+
+    print_short(val);
+    write_char('\n');
+    cmd_status = CMD_OK;
 }

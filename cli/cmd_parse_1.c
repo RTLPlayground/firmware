@@ -68,274 +68,6 @@ void cmd_history_save(void) {
 	} while (i);
 }
 
-void cmd_parse_leds(void) {
-	leds_dump();
-}
-
-// debug phyget 1 2 ff
-void cmd_parse_phyget(void) {
-	__xdata uint8_t phy_id, dev_id, hex_size;
-	__xdata uint16_t reg;
-
-	if (cmd_words_len != 5)
-		return;
-
-	if (!atoi_byte(cmd_words_b[2]))
-		return;
-	phy_id = atoi_results_u8;
-
-
-	if (!atoi_byte(cmd_words_b[3]))
-		return;
-	dev_id = atoi_results_u8;
-
-	hex_size = atoi_hex(cmd_words_b[4]);
-	if (hex_size == 0 || hex_size > 2)
-		return;
-
-	reg = hexvalue[0];
-	if (hex_size == 2) {
-		reg <<= 8;
-		reg |= hexvalue[1];
-	}
-
-	print_string("PHYGET: ");
-	itoa(phy_id);
-	print_string(":");
-	itoa(dev_id);
-	print_string(".");
-	print_short(reg);
-	print_string(": VAL: ");
-
-	phy_read(phy_id, dev_id, reg);
-	print_phy_data();
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
-void cmd_parse_physet(void) {
-	__xdata uint8_t phy_id, dev_id, hex_size;
-	__xdata uint16_t reg, val;
-
-	if (cmd_words_len != 6)
-		return;
-
-	if (!atoi_byte(cmd_words_b[2]))
-		return;
-
-	phy_id = atoi_results_u8;
-
-	if (!atoi_byte(cmd_words_b[3]))
-		return;
-
-	dev_id = atoi_results_u8;
-
-	hex_size = atoi_hex(cmd_words_b[4]);
-	if (hex_size == 0 || hex_size > 2)
-		return;
-
-	reg = hexvalue[0];
-	if (hex_size == 2) {
-		reg <<= 8;
-		reg |= hexvalue[1];
-	}
-
-	hex_size = atoi_hex(cmd_words_b[5]);
-	if (hex_size == 0 || hex_size > 2)
-		return;
-
-	val = hexvalue[0];
-	if (hex_size == 2) {
-		val <<= 8;
-		val |= hexvalue[1];
-	}
-
-	print_string("PHYSET: ");
-	itoa(phy_id);
-	print_string(":");
-	itoa(dev_id);
-	print_string(".");
-	print_short(reg);
-	print_string(": VAL: ");
-
-	phy_write(phy_id, dev_id, reg, val);
-
-	print_short(val);
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
-void cmd_parse_regget(void) {
-	if (cmd_words_len != 3)
-		return;
-
-	uint8_t hex_size = atoi_hex(cmd_words_b[2]);
-
-	if (hex_size == 0 || hex_size > 2)
-		return;
-
-	uint16_t reg = hexvalue[0];
-	if (hex_size == 2) {
-		reg <<= 8;
-		reg |= hexvalue[1];
-	}
-
-	print_string("REGGET: ");
-	print_short(reg);
-	print_string(": VAL: ");
-
-	reg_read_m(reg);
-	print_sfr_data();
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
-void cmd_parse_regset(void)
-{
-	if (cmd_words_len != 4)
-		return;
-
-	uint8_t hex_size = atoi_hex(cmd_words_b[2]);
-	if (hex_size == 0 || hex_size > 2)
-		return;
-
-	uint16_t reg = hexvalue[0];
-	if (hex_size == 2) {
-		reg <<= 8;
-		reg |= hexvalue[1];
-	}
-
-	hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size == 0 || hex_size > 4)
-		return;
-
-	// zero sfr memory data
-	sfr_set_zero();
-
-	// copy data over sfr memory
-	uint8_t offset = 4 - hex_size;
-	while(hex_size) {
-		hex_size -= 1;
-		sfr_data[offset + hex_size] = hexvalue[hex_size];
-	}
-	print_string("REGSET: ");
-	print_short(reg);
-
-	reg_write_m(reg);
-
-	print_string(": VAL: ");
-	print_sfr_data();
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
-void cmd_parse_rnd(void)
-{
-	// In order to get a new random numner, this bit has to be set each time!
-	reg_bit_set(RTL837X_RLDP_RLPP, RLDP_RND_EN);
-	reg_read_m(RTL837X_RAND_NUM1);
-	print_byte(sfr_data[2]);
-	print_byte(sfr_data[3]);
-	reg_read_m(RTL837X_RAND_NUM0);
-	print_byte(sfr_data[0]);
-	print_byte(sfr_data[1]);
-	print_byte(sfr_data[2]);
-	print_byte(sfr_data[3]);
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
-void cmd_parse_sds(void)
-{
-	print_reg(RTL837X_REG_SDS_MODES);
-	write_char('\n');
-}
-
-void cmd_parse_sdsget(void)
-{
-	__xdata uint8_t sds_id, page, reg, hex_size;
-
-	if (cmd_words_len != 5)
-		return;
-
-	if (!atoi_byte(cmd_words_b[2]))
-		return;
-
-	sds_id = atoi_results_u8;
-
-	hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size != 1)
-		return;
-	page = hexvalue[0];
-
-	hex_size = atoi_hex(cmd_words_b[4]);
-	if (hex_size != 1)
-		return;
-	reg = hexvalue[0];
-
-	print_string("SDSGET: ");
-	itoa(sds_id);
-	print_string(":0x");
-	print_byte(page);
-	print_string(":0x");
-	print_byte(reg);
-	print_string(": VAL: ");
-
-	sds_read(sds_id, page, reg);
-	print_phy_data();
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
-void cmd_parse_sdsset(void)
-{
-	__xdata uint8_t sds_id, page, reg, hex_size;
-	__xdata uint16_t val;
-
-	if (cmd_words_len != 6)
-		return;
-
-	if (!atoi_byte(cmd_words_b[2]))
-		return;
-
-	sds_id = atoi_results_u8;
-
-	hex_size = atoi_hex(cmd_words_b[3]);
-	if (hex_size != 1)
-		return;
-
-	page = hexvalue[0];
-
-	hex_size = atoi_hex(cmd_words_b[4]);
-	if (hex_size != 1)
-		return;
-	reg = hexvalue[0];
-
-	hex_size = atoi_hex(cmd_words_b[5]);
-	if (hex_size == 0 || hex_size > 2)
-		return;
-
-	val = hexvalue[0];
-	if (hex_size == 2) {
-		val <<= 8;
-		val |= hexvalue[1];
-	}
-
-	print_string("SDSSET: ");
-	itoa(sds_id);
-	print_string(":0x");
-	print_byte(page);
-	print_string(":0x");
-	print_byte(reg);
-	print_string(": VAL: ");
-
-	sds_write_v(sds_id, page, reg, val);
-
-	print_short(val);
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
 bool sfp_print_measurements(uint8_t sfp)
 {
 	if (!sfp_read_block(sfp, 92, 1))
@@ -357,134 +89,6 @@ bool sfp_print_measurements(uint8_t sfp)
 	return true;
 }
 
-void cmd_parse_stat(void)
-{
-	port_stats_print();
-}
-
-static __code const char * __code const storm_types[STORM_TYPES] = { "bcast", "mcast", "ucast", "umcast" };
-
-void cmd_parse_storm(void)
-{
-	uint8_t port, type, d;
-	__xdata uint32_t rate;
-	__xdata uint8_t *p;
-
-	if (cmd_words_len == 1)
-		return storm_show();
-	if (cmd_words_len < 4 || !cmd_arg_port_separator(cmd_words_b[1]))
-		goto err;
-	port = atoi_results_u8;
-
-	type = 0;
-	while (!cmd_compare(2, storm_types[type])) {
-		if (++type == STORM_TYPES)
-			goto err;
-	}
-
-	if (cmd_words_len == 4 && cmd_compare(3, "off"))
-		return storm_off(port, type);
-	if (cmd_words_len != 5)
-		goto err;
-
-	rate = 0;
-	p = &cmd_buffer[cmd_words_b[3]];
-	do {
-		d = *p++ - '0';
-		if (d > 9 || rate > 99999999)
-			goto err;
-		rate = (rate << 3) + (rate << 1) + d;
-	} while (*p != ' ' && *p != NUL);
-
-	if (cmd_compare(4, "pps")) {
-		if (!rate || rate > 0xfffff)
-			goto err;
-		storm_set(port, type, rate, 1);
-	} else if (cmd_compare(4, "kbps")) {
-		if (!rate || rate > 10000000)
-			goto err;
-		storm_set(port, type, rate, 0);
-	} else {
-		goto err;
-	}
-	return;
-
-err:
-	cmd_error("usage: storm [<port> bcast|mcast|ucast|umcast <rate> pps|kbps|off]\n");
-}
-
-/* Scratch for cmd_parse_syslog(), in xdata: a local here would take internal RAM
- * the linker has none of. */
-__xdata uint8_t  syslog_port_was_on;
-
-void cmd_parse_syslog(void)
-{
-	if (cmd_words_len < 2) // no argument -> print status
-	{
-		print_string("Current syslog status: ");
-		if (syslog_state.enabled) {
-			print_string("enabled, sending to ");
-			print_ip(syslog_state.server_ip);
-			write_char(':'); itoa_short(syslog_state.server_port);
-			write_char('\n');
-		} else {
-			print_string("disabled\n");
-		}
-		return;
-	}
-
-	if (cmd_compare(1, "on")) {
-		syslog_start();
-	} else if (cmd_compare(1, "off")){
-		syslog_stop();
-	} else if (cmd_compare(1, "ip")) {
-		if (cmd_words_len < 3) { // no additional arguemnt -> print current ip
-			print_string("Current syslog IP: ");
-			print_ip(syslog_state.server_ip);
-			return;
-		} else if (parse_ip(cmd_words_b[2]) != 0) {
-			uint8_t was_enabled = syslog_state.enabled;
-			if (was_enabled)
-				syslog_stop();
-			print_string("Setting new syslog IP.\n");
-			syslog_state.server_ip[0] = ip[0]; syslog_state.server_ip[1] = ip[1];
-			syslog_state.server_ip[2] = ip[2]; syslog_state.server_ip[3] = ip[3];
-			if (was_enabled)
-				syslog_start();
-		} else {
-			cmd_error("Invalid IP address\n");
-		}
-	} else if (cmd_compare(1, "port")) {
-		if (cmd_words_len < 3) { // no additional argument -> print current port
-			print_string("Current syslog port: ");
-			itoa_short(syslog_state.server_port); write_char('\n');
-			return;
-		}
-		/* atoi_short() returns zero for no digits and for a value past
-		 * 65535; port zero is not a port either, so both tests are needed. */
-		if (!atoi_short(cmd_words_b[2]) || !atoi_results_short) {
-			cmd_error("Invalid port\n");
-			return;
-		}
-		/* The port is frozen into the connection by uip_udp_new(), so
-		 * changing it has to tear the connection down and build a new one -
-		 * same dance as setting the address above. */
-		syslog_port_was_on = syslog_state.enabled;
-		if (syslog_port_was_on)
-			syslog_stop();
-		print_string("Setting new syslog port.\n");
-		syslog_state.server_port = atoi_results_short;
-		if (syslog_port_was_on)
-			syslog_start();
-	}
-	else
-	{
-		cmd_error("syslog [on|off|ip [ip-address]|port [number]]\n"
-			  "  on/off enables or disables syslog, ip sets the syslog server IP address,\n"
-			  "  port sets the destination UDP port (default 514)\n");
-	}
-}
-
 static void print_temperature(uint16_t reg)
 {
 	int16_t v;
@@ -501,15 +105,13 @@ static void print_temperature(uint16_t reg)
 	print_string(" C\n");
 }
 
-void cmd_parse_temp(void)
-{
+void print_temps(void) {
 	print_string("\nChip temperature: ");
 	print_temperature(RTL837X_TM_RESULT);
 	print_string("At power-on:      ");
 	print_temperature(RTL837X_TM_RESULT_POWERON);
 }
 
-// Show software version
 void print_sw_version(void) __banked {
 	print_string("Software version: " VERSION_SW);
 	print_string("\nBuild date: " BUILD_DATE);
@@ -518,11 +120,6 @@ void print_sw_version(void) __banked {
 	print_string("\nHardware: ");
 	print_string(machine.machine_name);
 	write_char('\n');
-}
-
-void cmd_parse_version(void)
-{
-	print_sw_version();
 }
 
 void cmd_parse_debug(void) {
@@ -595,6 +192,7 @@ void cmd_parse_port(void) {
 void cmd_parse_stp(void) {
 	cmd_parse_stp__();
 }
+
 void cmd_parse_system(void) {
 	if (cmd_words_len < 2)
 		return;
@@ -625,8 +223,11 @@ void cmd_parse_system(void) {
 		cmd_parse_system_session_timeout();
 	} else if (cmd_compare(1, "syslog")) {
 		cmd_parse_system_syslog();
+	} else if (cmd_compare(1, "version")) {
+		print_sw_version();
 	}
 }
+
 // vlan 1 <xxxx>
 void cmd_parse_vlan(void) {
 	if (cmd_words_len < 2)

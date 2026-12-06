@@ -76,6 +76,7 @@ void cmd_parser(void) __banked
 		cmd_parse_port();
 	} else if (cmd_compare(0, "status")) {
 		port_stats_print();
+		print_temps();
 		cmd_status = CMD_OK;
 	} else if (cmd_compare(0, "stp")) {
 		cmd_parse_stp();
@@ -87,6 +88,8 @@ void cmd_parser(void) __banked
 #endif
 	} else if (cmd_compare(0, "vlan")) {
 		cmd_parse_vlan();
+	} else if (cmd_compare(0, "history")) {
+		cmd_parse_history();
 	}
 
 	if (cmd_status != CMD_OK) {
