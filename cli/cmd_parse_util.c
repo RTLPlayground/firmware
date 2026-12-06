@@ -158,8 +158,26 @@ uint8_t atoi_short(uint8_t idx)
 		atoi_results_short = (atoi_results_short * 10) + val;
 		cnt++;
 	}
-
 	return cnt;
+}
+// parses into a uint8_t and asserts the whole word is a number
+// returns 0 if not
+uint8_t atoi_byte_word(uint8_t idx)
+{
+	uint8_t ret = atoi_byte(idx);
+	if (ret && !cmd_is_space_or_nul(idx + ret))
+		return 0;
+	return ret;
+}
+
+// parses into a short and asserts the whole word is a number
+// returns 0 if not
+uint8_t atoi_short_word(uint8_t idx)
+{
+	uint8_t ret = atoi_short(idx);
+	if (ret && !cmd_is_space_or_nul(idx + ret))
+		return 0;
+	return ret;
 }
 
 /* Parse, validate and translate phys_to_log_port physical port argument.
