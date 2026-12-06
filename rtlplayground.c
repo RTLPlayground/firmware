@@ -1319,7 +1319,7 @@ void idle(void)
 	if (cmd_available) {
 		cmd_available = 0;
 		cmd_tokenize();
-		if (err_status == ERR_OK)
+		if (cmd_status == CMD_OK)
 			cmd_parser();
 		print_cmd_prompt();
 	}

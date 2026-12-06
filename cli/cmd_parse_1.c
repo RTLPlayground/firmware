@@ -218,7 +218,7 @@ void clear_command_history(void) __banked
 	return;
 }
 
-/* Append the command line just executed to the history. The caller checks save_cmd and err_status. */
+/* Append the command line just executed to the history. The caller checks save_cmd and cmd_status. */
 void cmd_history_save(void)
 {
 	// Find end of the cmd-buffer, looking for the NUL-byte.
@@ -647,7 +647,7 @@ void cmd_parse_ntp(void) __banked __reentrant
 		return;
 	}
 err:
-	err_status = ERR_INVALID_ARGUMENT;
+	cmd_status = CMD_ERR_INVALID_ARGUMENT;
 	print_string("Error: ntp [on|off|server <name>|interval <1-1440>|timezone <+hh:mm>|dst off|eu|us]\n");
 }
 

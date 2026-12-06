@@ -33,7 +33,7 @@ uint8_t cmd_buffer[CMD_BUF_SIZE];
 uint8_t cmd_words_len;
 uint8_t cmd_words_b[15];
 char save_cmd;
-uint8_t err_status;
+uint8_t cmd_status;
 uint8_t atoi_results_u8;
 
 static int verbose;
@@ -116,7 +116,7 @@ static void sim_cmd(const char *line)
 	for (uint8_t i = 0; cmd_buffer[i]; i++)
 		if (cmd_buffer[i] != ' ' && (i == 0 || cmd_buffer[i - 1] == ' '))
 			cmd_words_b[cmd_words_len++] = i;
-	err_status = ERR_OK;
+	cmd_status = CMD_OK;
 	cmd_parse_stp__();
 }
 
@@ -1981,12 +1981,12 @@ static void scen_timer_relation(void)
 	sim_cmd("stp fwd 30");
 	sim_cmd("stp maxage 40");
 	check(stp_fwddelay_s == 30 && stp_maxage_s == 40, "fwd 30 then maxage 40 is accepted");
-	check(err_status == ERR_OK, "an accepted value reports no error, so it is kept in the command history");
+	check(cmd_status == CMD_OK, "an accepted value reports no error, so it is kept in the command history");
 	sim_cmd("stp fwd 20");
 	check(stp_fwddelay_s == 30, "fwd 20 under maxage 40 is refused");
-	check(err_status != ERR_OK, "a refused value reports an error, so it stays out of the command history");
+	check(cmd_status != CMD_OK, "a refused value reports an error, so it stays out of the command history");
 	sim_cmd("stp port 3 cost x");
-	check(err_status != ERR_OK, "a malformed command reports an error too");
+	check(cmd_status != CMD_OK, "a malformed command reports an error too");
 	sim_cmd("stp maxage 6");
 	sim_cmd("stp hello 3");
 	check(stp_maxage_s == 6 && stp_hello_s == 2, "hello 3 under maxage 6 is refused");
@@ -2207,7 +2207,7 @@ static void scen_counters(void)
 	bpdu_in(&tcn);
 	check(stp_cnt[STP_CNT_TCRX][8] == 2 && stp_cnt[STP_CNT_RX][8] == 42, "and so is a TCN");
 	sim_cmd("stp clear");
-	zero = err_status == ERR_OK;
+	zero = cmd_status == CMD_OK;
 	for (int k = 0; k < STP_CNT_N; k++)
 		for (int p = 0; p < NPORTS; p++)
 			zero &= stp_cnt[k][p] == 0;
@@ -2228,7 +2228,7 @@ static void scen_path_cost_method(void)
 	}
 	check(root_bridge_cost == 20000, "long method: a 1G root port costs 20000");
 	sim_cmd("stp pathcost short");
-	check(err_status == ERR_OK && stp_pcost_short == 1, "stp pathcost short is accepted");
+	check(cmd_status == CMD_OK && stp_pcost_short == 1, "stp pathcost short is accepted");
 	for (int i = 0; i < 2; i++) {
 		bpdu_in(&r);
 		secs(1);
@@ -2241,7 +2241,7 @@ static void scen_path_cost_method(void)
 	}
 	check(root_bridge_cost == 2, "and a 10G port costs 2");
 	sim_cmd("stp pathcost medium");
-	check(err_status != ERR_OK && stp_pcost_short == 1, "an unknown method is refused");
+	check(cmd_status != CMD_OK && stp_pcost_short == 1, "an unknown method is refused");
 	sim_cmd("stp pathcost long");
 	sim_speed[8] = 2;
 }
@@ -2256,7 +2256,7 @@ static void scen_bpdu_handling(void)
 	check(l2mc_calls && (l2mc_pmask & PMASK_9) == PMASK_9, "by default BPDUs are flooded when STP stops");
 	l2mc_calls = 0;
 	sim_cmd("stp bpdu filter");
-	check(err_status == ERR_OK && l2mc_calls && l2mc_pmask == PMASK_CPU,
+	check(cmd_status == CMD_OK && l2mc_calls && l2mc_pmask == PMASK_CPU,
 		"filter keeps them on the CPU, at once while STP is off");
 	stp_enabled = 1;
 	stp_setup();
@@ -2267,7 +2267,7 @@ static void scen_bpdu_handling(void)
 	stp_off();
 	check((l2mc_pmask & PMASK_9) == PMASK_9, "and applies when STP stops");
 	sim_cmd("stp bpdu drop");
-	check(err_status != ERR_OK, "an unknown handling is refused");
+	check(cmd_status != CMD_OK, "an unknown handling is refused");
 	stp_enabled = 1;
 }
 
@@ -2363,11 +2363,11 @@ static void scen_lag(void)
 	check(port_state(1) == 3 && port_state(2) == 3, "both members forward as the root port");
 
 	sim_cmd("stp port 2 cost 5");
-	check(err_status != ERR_OK, "a member port cannot be set on its own");
+	check(cmd_status != CMD_OK, "a member port cannot be set on its own");
 	sim_cmd("stp lag 1 cost 5");
-	check(err_status == ERR_OK && stp_pcost[STP_LAG_BASE] == 5, "the group takes the setting");
+	check(cmd_status == CMD_OK && stp_pcost[STP_LAG_BASE] == 5, "the group takes the setting");
 	sim_cmd("stp lag 5 cost 5");
-	check(err_status != ERR_OK, "a group number past the last one is refused");
+	check(cmd_status != CMD_OK, "a group number past the last one is refused");
 
 	memset(tx_frames, 0, sizeof(tx_frames));
 	tcn_frames[1] = 0;

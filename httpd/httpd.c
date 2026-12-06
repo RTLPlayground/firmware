@@ -617,12 +617,12 @@ static void run_cmd_body(__xdata uint8_t *body)
 	/* Commands that configure something print nothing at all. Saying
 	 * so beats an empty body, which reads the same as "nothing ran".
 	 * Only on success: a silent failure must not answer with "OK". */
-	if (err_status == ERR_OK && slen == hdr_len)
+	if (cmd_status == CMD_OK && slen == hdr_len)
 		slen += strtox(outbuf + slen, "OK\n");
 	/* On a parse error keep what the parser printed, because that text
 	 * is the explanation, and only restate the status. "400 NO" is as
 	 * long as "200 OK", so the header does not have to be rebuilt. */
-	if (err_status != ERR_OK) {
+	if (cmd_status != CMD_OK) {
 		outbuf[9] = '4';
 		outbuf[10] = '0';
 		outbuf[11] = '0';

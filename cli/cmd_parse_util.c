@@ -7,6 +7,7 @@
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
 #include "machine.h"
+#include "../rtl837x_common.h"
 
 #pragma codeseg BANK2
 #pragma constseg BANK2
@@ -401,7 +402,7 @@ err:
 
 void cmd_error(__code const char *msg)
 {
-	err_status = ERR_INVALID_ARGUMENT;
+	cmd_status = CMD_ERR_INVALID_ARGUMENT;
 	print_string("Error: ");
 	print_string(msg);
 }
