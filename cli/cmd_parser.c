@@ -119,6 +119,7 @@ void cmd_parser(void) __banked
 		cmd_parse_port();
 	} else if (cmd_compare(0, "status")) {
 		port_stats_print();
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(0, "stp")) {
 		cmd_parse_stp();
 	} else if (cmd_compare(0, "system")) {

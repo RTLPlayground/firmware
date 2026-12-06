@@ -24,6 +24,7 @@ void cmd_parse_lag_NUMBER_show(void) {
         print_byte(sfr_data[3]);
         print_string(")\n");
     }
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER(void) {
@@ -55,7 +56,12 @@ void cmd_parse_lag_NUMBER(void) {
     }
 }
 
+// lag 1 static 1 2 4
+// lag 1 lacp 1 2
 void cmd_parse_lag_NUMBER_ports(uint8_t useLACP) {
+    if (cmd_words_len < 4)
+        return;
+
     __xdata uint16_t members = 0;
     uint8_t lagnum = atoi_results_u8 - 1;
     uint8_t w = 3;
@@ -72,9 +78,14 @@ void cmd_parse_lag_NUMBER_ports(uint8_t useLACP) {
         lacp_lag_set(lagnum, 0);
         port_lag_members_set(lagnum, members);
     }
+    cmd_status = CMD_OK;
 }
 
+// lag 1 hash spa
 void cmd_parse_lag_NUMBER_laghash(void) {
+    if (cmd_words_len < 4)
+        return;
+
     uint8_t lagnum = atoi_results_u8 - 1;
 
     uint8_t hash = 0;
@@ -100,48 +111,56 @@ void cmd_parse_lag_NUMBER_laghash(void) {
         w++;
     }
     port_lag_hash_set(lagnum, hash);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_stp(void) {
     if (cmd_words_len < 4)
         return;
     parse_and_set_stp_state(STP_LAG_BASE - 1 + atoi_results_u8);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_stp_edge(void) {
     if (cmd_words_len < 4)
         return;
     parse_and_set_stp_edge(STP_LAG_BASE - 1 + atoi_results_u8);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_stp_cost(void) {
     if (cmd_words_len < 4)
         return;
     parse_and_set_stp_port_cost(STP_LAG_BASE - 1 + atoi_results_u8);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_stp_p2p(void) {
     if (cmd_words_len < 4)
         return;
     parse_and_set_stp_p2p(STP_LAG_BASE - 1 + atoi_results_u8);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_stp_priority(void) {
     if (cmd_words_len < 4)
         return;
     parse_and_set_stp_priority(STP_LAG_BASE - 1 + atoi_results_u8);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_stp_guard(void) {
     if (cmd_words_len < 4)
         return;
     parse_and_set_stp_guard(STP_LAG_BASE - 1 + atoi_results_u8);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_stp_filter(void) {
     if (cmd_words_len < 4)
         return;
     parse_and_set_stp_filter(STP_LAG_BASE - 1 + atoi_results_u8);
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_lag_NUMBER_remove(void) {
@@ -149,4 +168,5 @@ void cmd_parse_lag_NUMBER_remove(void) {
 
     lacp_lag_set(lagnum, 0);
     port_lag_members_set(lagnum, 0);
+    cmd_status = CMD_OK;
 }

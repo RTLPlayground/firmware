@@ -13,6 +13,7 @@ void cmd_parse_vlan_NUMBER_remove(void) {
         return;
 
     vlan_delete(vlan_settings.vlan);
+    cmd_status = CMD_OK;
 }
 
 //vlan 2 name <name>
@@ -24,7 +25,7 @@ void cmd_parse_vlan_NUMBER_name(void) {
         if (vlan_ptr > (VLAN_NAMES_SIZE - 5)) {
             print_string("VLAN name table full, name ignored\n");
         } else {
-            uint8_t pos = cmd_words_b[2];
+            uint8_t pos = cmd_words_b[3];
             __xdata uint8_t *vlan_str = &vlan_names[vlan_ptr];
             *vlan_str++ = hex[(vlan_settings.vlan >> 8) & 0xf];
             *vlan_str++ = hex[(vlan_settings.vlan >> 4) & 0xf] ;
@@ -41,6 +42,7 @@ void cmd_parse_vlan_NUMBER_name(void) {
         }
     }
     vlan_create();
+    cmd_status = CMD_OK;
 }
 
 // vlan 2 show
@@ -54,11 +56,13 @@ void cmd_parse_vlan_NUMBER(void) {
     if (cmd_compare(2, "show")) {
         vlan_dump();
         //ROBTODO make this better.
+        cmd_status = CMD_OK;
     } else if (cmd_compare(2, "name")) {
         cmd_parse_vlan_NUMBER_name();
     } else if (cmd_compare(2, "remove")) {
         cmd_parse_vlan_NUMBER_remove();
     } else if (cmd_compare(2, "create")) {
         vlan_create();
+        cmd_status = CMD_OK;
     }
 }

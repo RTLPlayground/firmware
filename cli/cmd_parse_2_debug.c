@@ -3,8 +3,9 @@
 #pragma codeseg BANK2
 #pragma constseg BANK2
 
+// debug dns lookup blah.com
 void cmd_parse_debug_dns(void) {
-    if (cmd_words_len < 3)
+    if (cmd_words_len < 4)
         return;
 
     if (cmd_compare(2, "lookup")) {
@@ -25,16 +26,18 @@ void cmd_parse_debug_dns(void) {
         dns_state.verbose = 1;
         dns_lookup();
 
-        //TODO decide if this should be moved to `show debug dns lookup` or something
+        //ROB TODO decide if this should be moved to `show debug dns lookup` or something
         if (dns_state.status == DNS_DONE) {
             print_ip(dns_state.addr);
             write_char('\n');
         }
+        cmd_status = CMD_OK;
     }
 }
 
 void cmd_parse_debug_leds(void) {
     leds_dump();
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_flash(void) {
@@ -55,12 +58,15 @@ void cmd_parse_debug_flash(void) {
         flash_region.addr = 0x0003000;
         flash_region.len = 40;
         flash_read_security();
+        cmd_status = CMD_OK;
     } else if (cmd_compare(2, "u")) {
         print_string("\nJEDEC ID\n");
         flash_read_jedecid();
+        cmd_status = CMD_OK;
     } else if (cmd_compare(2, "j")) {
         print_string("\nUNIQUE ID (note: only 4 bytes are likely correct here!)\n");
         flash_read_uid();
+        cmd_status = CMD_OK;
     }
 }
 
@@ -88,6 +94,7 @@ void cmd_parse_debug_gpio(void) {
         gpio_last_value[(idx *4) + 3] = SFR_DATA_0;
         write_char('\n');
     }
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_phyget(void) {
@@ -113,6 +120,7 @@ void cmd_parse_debug_rnd(void) {
 void cmd_parse_debug_sds(void) {
     print_reg(RTL837X_REG_SDS_MODES);
     write_char('\n');
+    cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_sdsget(void) {

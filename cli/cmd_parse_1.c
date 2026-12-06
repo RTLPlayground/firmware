@@ -27,68 +27,7 @@ __xdata char port_names[9][PORT_NAME_SIZE];
 
 __xdata uint16_t vlan_ptr;
 
-void cmd_parse_flash(void)
-{
-	/* "flash" takes exactly one option; any other form is not a command. */
-	if (cmd_words_len != 2) {
-		cmd_error("Unknown command\n");
-		return;
-	}
-	uint8_t c = cmd_buffer[cmd_words_b[1]];
-	if (c == 's') {
-		print_string("\nSECURITY REGISTERS\n");
-		// The following will only show something else than 0xff if it was programmed for a managed switch
-		print_string("Region 1: ");
-		flash_region.addr = 0x0001000;
-		flash_region.len = 40;
-		flash_read_security();
-		print_string("\nRegion 2: ");
-		flash_region.addr = 0x0002000;
-		flash_region.len = 40;
-		flash_read_security();
-		print_string("\nRegion 3: ");
-		flash_region.addr = 0x0003000;
-		flash_region.len = 40;
-		flash_read_security();
-	} else if (c == 'j') {
-		print_string("\nJEDEC ID\n");
-		flash_read_jedecid();
-	} else if (c == 'u') {
-		print_string("\nUNIQUE ID (note: only 4 bytes are likely correct here!)\n");
-		flash_read_uid();
-	}
-}
-
 __xdata uint8_t gpio_last_value[8] = { 0 };
-
-// Print GPIO status
-void cmd_parse_gpio(void) {
-	for (uint8_t idx = 0; idx < 2; idx++) {
-		reg_read(RTL837X_REG_GPIO_00_31_INPUT + (idx * 4));
-		print_string("GPIO ");
-		write_char(idx + '0');
-		write_char(':');
-		write_char(' ');
-
-		print_byte(SFR_DATA_24);
-		print_byte(SFR_DATA_16);
-		print_byte(SFR_DATA_8);
-		print_byte(SFR_DATA_0);
-
-		write_char(' ');
-		print_byte( gpio_last_value[(idx *4)] ^ SFR_DATA_24);
-		gpio_last_value[(idx *4)] = SFR_DATA_24;
-		print_byte( gpio_last_value[(idx *4) + 1] ^ SFR_DATA_16);
-		gpio_last_value[(idx *4) + 1] = SFR_DATA_16;
-		print_byte( gpio_last_value[(idx *4) + 2] ^ SFR_DATA_8);
-		gpio_last_value[(idx *4) + 2] = SFR_DATA_8;
-		print_byte( gpio_last_value[(idx *4) + 3] ^ SFR_DATA_0);
-		gpio_last_value[(idx *4) + 3] = SFR_DATA_0;
-		write_char('\n');
-	}
-}
-
-
 
 __xdata uint8_t cmd_history[CMD_HISTORY_SIZE];
 __xdata uint16_t cmd_history_ptr;
@@ -137,16 +76,16 @@ void cmd_history_save(void)
 	} while (i);
 }
 
-void cmd_parse_leds(void)
-{
+void cmd_parse_leds(void) {
 	leds_dump();
 }
 
+// debug phyget 1 2 ff
 void cmd_parse_phyget(void) {
 	__xdata uint8_t phy_id, dev_id, hex_size;
 	__xdata uint16_t reg;
 
-	if (cmd_words_len != 4)
+	if (cmd_words_len != 5)
 		return;
 
 	if (!atoi_byte(cmd_words_b[2]))
@@ -179,7 +118,9 @@ void cmd_parse_phyget(void) {
 	phy_read(phy_id, dev_id, reg);
 	print_phy_data();
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
+
 void cmd_parse_physet(void) {
 	__xdata uint8_t phy_id, dev_id, hex_size;
 	__xdata uint16_t reg, val;
@@ -229,6 +170,7 @@ void cmd_parse_physet(void) {
 
 	print_short(val);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_regget(void) {
@@ -253,6 +195,7 @@ void cmd_parse_regget(void) {
 	reg_read_m(reg);
 	print_sfr_data();
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_regset(void)
@@ -291,6 +234,7 @@ void cmd_parse_regset(void)
 	print_string(": VAL: ");
 	print_sfr_data();
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_rnd(void)
@@ -306,6 +250,7 @@ void cmd_parse_rnd(void)
 	print_byte(sfr_data[2]);
 	print_byte(sfr_data[3]);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_sds(void)
@@ -347,6 +292,7 @@ void cmd_parse_sdsget(void)
 	sds_read(sds_id, page, reg);
 	print_phy_data();
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_sdsset(void)
@@ -395,6 +341,7 @@ void cmd_parse_sdsset(void)
 
 	print_short(val);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 bool sfp_print_measurements(uint8_t sfp)
@@ -639,7 +586,8 @@ void cmd_parse_lag(void) {
 	cmd_parse_lag_NUMBER();
 }
 void cmd_parse_help(void) {
-	cmd_error("Sorry, there is no help at the moment.\n");
+	print_string("Sorry, there is no help at the moment.\n");
+	cmd_status = CMD_OK;
 }
 void cmd_parse_port(void) {
 	if (cmd_words_len < 2)
@@ -647,8 +595,8 @@ void cmd_parse_port(void) {
 
 	if (cmd_arg_port_separator(cmd_words_b[1]) == 0)
 		return;
-	//ROB TODO : port validation here, within the valid range of ports etc
 
+	//ROB TODO : port validation here, within the valid range of ports etc
 	cmd_parse_port_NUMBER();
 }
 
