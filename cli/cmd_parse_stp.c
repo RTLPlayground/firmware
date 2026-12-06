@@ -53,7 +53,7 @@ void cmd_parse_stp__(void) __banked __reentrant
 				print_string("Error: the port is in lag ");
 				write_char('1' + stp_ent_of[port] - STP_LAG_BASE);
 				write_char('\n');
-				err_status = ERR_INVALID_ARGUMENT;
+				cmd_status = CMD_ERR_INVALID_ARGUMENT;
 				return;
 			}
 		}
@@ -210,9 +210,9 @@ void cmd_parse_stp__(void) __banked __reentrant
 	return;
 times:
 	print_string("Error: needs 2*(fwd-1) >= maxage >= 2*(hello+1)\n");
-	err_status = ERR_INVALID_ARGUMENT;
+	cmd_status = CMD_ERR_INVALID_ARGUMENT;
 	return;
 err:
-	err_status = ERR_INVALID_ARGUMENT;
+	cmd_status = CMD_ERR_INVALID_ARGUMENT;
 	print_string("Error: stp on|off|status|clear | prio <0-15> | hello <1-10> | maxage <6-40> | fwd <4-30> | txhold <1-10> | version rstp|stp | pathcost long|short | bpdu filter|flood | port <1-9>|lag <1-4> on|off|mcheck|edge|cost|prio|guard|filter ...\n");
 }

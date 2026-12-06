@@ -25,7 +25,7 @@ __xdata volatile uint8_t sbuf_ptr;
 __xdata uint8_t          sbuf[SBUF_SIZE];
 uint8_t                  cmd_buffer[CMD_BUF_SIZE];   /* ASan-instrumented: OOB caught */
 uint8_t                  cmd_available;
-uint8_t                  err_status;
+uint8_t                  cmd_status;
 uint8_t                  cmd_history[CMD_HISTORY_SIZE];
 uint16_t                 cmd_history_ptr;
 __xdata uint16_t         session_timeout = 200;   /* httpd global, referenced by page_impl.c */
@@ -80,7 +80,7 @@ void env_reset(void) {
     t_memset(cmd_history, 0, sizeof(cmd_history));
     cmd_history_ptr = 0;
     cmd_available = 0;
-    err_status = 0;
+    cmd_status = 0;
     out_reset();
     cmd_editor_init();          /* sets l = sbuf_ptr, clears cursor/len */
 }

@@ -52,7 +52,7 @@ uint8_t parse_ip_with_cidr(uint8_t idx);
 uint8_t parse_ip(uint8_t idx);
 uint8_t parse_mac(uint8_t idx);
 
-/* Reports a usage or argument error and sets err_status */
+/* Reports a usage or argument error and sets cmd_status */
 void cmd_error(__code const char *msg);
 
 /* Maps characters that are not safe in a name (control characters, quotes, backslash) to '.' */

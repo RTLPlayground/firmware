@@ -246,6 +246,7 @@ SRCS += \
 
 SRCS += \
 	cli/cmd_parser.c \
+	cli/cmd_parse_0_back_compat.c \
 	cli/cmd_parse_util.c \
 	cli/cmd_parse_1.c \
 	cli/cmd_parse_2_debug.c \
