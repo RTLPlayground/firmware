@@ -25,6 +25,7 @@ extern __xdata uint8_t sfr_data[4];
 extern __xdata uint16_t vlan_ptr;
 extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
 extern __xdata struct machine_runtime machine_detected;
+extern __xdata uint8_t cmd_status;
 
 __xdata	uint32_t l2_head;
 
@@ -668,6 +669,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 {
 	if (port_to_sds_usage(port) == SDS_SFP) {
 		print_string("EEE can't be enabled for SFP port "); print_phys_port(port); print_string("\n");
+		cmd_status = CMD_ERR_INCOMPATIBLE;
 		return;
 	}
 
@@ -681,6 +683,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV, PHY_EEE_BIT_100M);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_1000) {
@@ -691,6 +694,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV, PHY_EEE_BIT_1G | PHY_EEE_BIT_100M);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_2G5) {
@@ -701,6 +705,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, PHY_EEE_BIT_2G5);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_5G) {
@@ -711,6 +716,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, PHY_EEE_BIT_2G5 | PHY_EEE_BIT_5G);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_10G) {
@@ -721,16 +727,18 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, PHY_EEE_BIT_2G5 | PHY_EEE_BIT_5G);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
-
 }
 
 
 void port_eee_disable(uint8_t port) __banked
 {
-	if (port_to_sds_usage(port) == SDS_SFP)
+	if (port_to_sds_usage(port) == SDS_SFP) {
+		cmd_status = CMD_ERR_INCOMPATIBLE;
 		return;
+	}
 
 	print_string("EEE off for "); print_phys_port(port); write_char('\n');
 	REG_SET(RTL837X_EEE_CTRL_BASE + (port << 8), 0);
@@ -739,6 +747,7 @@ void port_eee_disable(uint8_t port) __banked
 	// Disable EEE advertisement for 2.5GBASE-T via EEE Advertisement Reg 2
 	phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, 0);
 	phy_reset(port);
+	cmd_status = CMD_OK;
 }
 
 
@@ -751,6 +760,7 @@ void port_eee_status(uint8_t port) __banked
 
 	int8_t sds = port_to_sds(port);
 	if (sds >= 0) {
+		cmd_status = CMD_ERR_INCOMPATIBLE;
 		enum sds_type usage = machine.sds_settings[sds].usage;
 		switch (usage) {
 			case SDS_SFP:
@@ -844,6 +854,7 @@ void port_eee_status(uint8_t port) __banked
 	else
 		print_string(" INACTIVE ");
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 

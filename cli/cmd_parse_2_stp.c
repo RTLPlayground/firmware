@@ -4,6 +4,7 @@
 
 extern __xdata uint32_t stp_cli_cost;
 
+// [port|lag] 1 stp-cost [auto|99999]
 void parse_and_set_stp_port_cost(uint8_t port)
 {
 	//raw 802.1D value, 0..200000000; auto = auto (speed-based)
@@ -20,6 +21,8 @@ void parse_and_set_stp_port_cost(uint8_t port)
 				stp_cli_cost = stp_cli_cost * 10 + (*cp - '0');
 				cp++;
 			}
+			if (*cp != ' ' && *cp != NUL)   // Junk on the end of a number
+				return;
 			if (stp_cli_cost == 0)
 				return;
 		}
@@ -31,6 +34,7 @@ void parse_and_set_stp_port_cost(uint8_t port)
 	cmd_status = CMD_OK;
 }
 
+// [port|lag] 1 stp [on|off|mcheck]
 void parse_and_set_stp_state(uint8_t port)
 {
 	if (cmd_compare(3, "on")) {
@@ -52,6 +56,7 @@ void parse_and_set_stp_state(uint8_t port)
 	cmd_status = CMD_OK;
 }
 
+// [port|lag] 1 stp-edge [on|auto|off]
 void parse_and_set_stp_edge(uint8_t port)
 {
 	if (!cmd_compare(3, "on") && !cmd_compare(3, "auto") && !cmd_compare(3, "off"))
@@ -70,6 +75,7 @@ void parse_and_set_stp_edge(uint8_t port)
 	cmd_status = CMD_OK;
 }
 
+// [port|lag] 1 stp-p2p [on|auto|off]
 void parse_and_set_stp_p2p(uint8_t port)
 {
 	if (cmd_compare(3, "auto"))
@@ -83,6 +89,7 @@ void parse_and_set_stp_p2p(uint8_t port)
 	cmd_status = CMD_OK;
 }
 
+// [port|lag] 1 stp-priority 240
 void parse_and_set_stp_priority(uint8_t port)
 {
 	if (!atoi_byte_word(cmd_words_b[3]))
@@ -93,6 +100,7 @@ void parse_and_set_stp_priority(uint8_t port)
 	cmd_status = CMD_OK;
 }
 
+// [port|lag] 1 stp-guard [none|bpdu|root]
 void parse_and_set_stp_guard(uint8_t port)
 {
 	if (!cmd_compare(3, "bpdu") && !cmd_compare(3, "root") && !cmd_compare(3, "none"))
@@ -112,6 +120,7 @@ void parse_and_set_stp_guard(uint8_t port)
 	cmd_status = CMD_OK;
 }
 
+// [port|lag] 1 stp-filter [on|off]
 void parse_and_set_stp_filter(uint8_t port)
 {
 	if (cmd_compare(3, "on"))

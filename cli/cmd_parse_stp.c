@@ -10,6 +10,13 @@
 __xdata uint32_t stp_cli_cost;
 __xdata uint8_t  stp_cli_val;
 
+/*
+ * TODO: ON REMOVAL OF THE BACK COMPAT HANDLERS
+ * we need to clean up the port etc from here
+ * this should be only global STP settings, all
+ * port/lag should be moved to be on port x stp-*
+ */
+
 void cmd_parse_stp__(void) __banked __reentrant
 {
 	uint8_t port;
@@ -143,7 +150,7 @@ void cmd_parse_stp__(void) __banked __reentrant
 		return;
 	}
 
-	if (!atoi_byte(cmd_words_b[2])) {
+	if (!atoi_byte_word(cmd_words_b[2])) {
 		if (cmd_compare(1, "version")) {
 			if (cmd_compare(2, "rstp"))
 				stp_rstp = 1;

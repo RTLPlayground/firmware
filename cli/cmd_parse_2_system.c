@@ -10,10 +10,11 @@ extern __xdata uint16_t session_timeout;
 extern __xdata uint16_t management_vlan;
 extern __xdata char passwd[21];
 
+// system dns server 10.10.10.10 20.20.20.20
 void cmd_parse_system_dns(void)
 {
-	if (cmd_words_len < 4 || cmd_words_len > 5)
-		return;
+	cmd_expect_words_range(4,5);
+
 	if (cmd_compare(2, "server")) {
 		__xdata uint8_t ip1[4] = {0,0,0,0};
 		__xdata uint8_t ip2[4] = {0,0,0,0};
@@ -31,11 +32,10 @@ void cmd_parse_system_dns(void)
 		cmd_status = CMD_OK;
 	}
 }
-
+// system dst [off|eu|us]
 void cmd_parse_system_dst(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_expect_words(3);
 
 	if (cmd_compare(2, "off")) {
 		ntp_state.dst = NTP_DST_OFF;
@@ -49,18 +49,20 @@ void cmd_parse_system_dst(void)
 	}
 }
 
+// system factory-reset
 void cmd_parse_system_factory_reset(void)
 {
+	cmd_expect_words(2);
 	print_string("\nFACTORY RESET\n\n");
 	flash_default_config();
 	cmd_status = CMD_OK;
 }
+
 // system hostname set <name>
 // system hostname show
 void cmd_parse_system_hostname(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(3);
 
 	if (cmd_compare(2,"show")) {
 		cmd_parse_system_hostname_show();
@@ -72,8 +74,7 @@ void cmd_parse_system_hostname(void)
 // system hostname set blah
 void cmd_parse_system_hostname_set(void)
 {
-	if (cmd_words_len != 4)
-		return;
+	cmd_expect_words(4);
 
 	__xdata uint8_t *src = &cmd_buffer[cmd_words_b[3]];
 	uint8_t len = 0;
@@ -93,13 +94,16 @@ void cmd_parse_system_hostname_set(void)
 
 void cmd_parse_system_hostname_show(void)
 {
+	cmd_expect_words(3);
 	print_string_x(hostname);
 	write_char('\n');
 	cmd_status = CMD_OK;
 }
 
+// system ip show
 void cmd_parse_system_ip_show(void)
 {
+	cmd_expect_words(3);
 	print_string("Current IP: ");
 	print_ip(uip_hostaddr);
 	print_string("Current netmask: ");
@@ -117,24 +121,27 @@ void cmd_parse_system_ip_show(void)
 	cmd_status = CMD_OK;
 }
 
+// system ip
 void cmd_parse_system_ip(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(3);
+
 	if (cmd_compare(2, "dhcp")) {
+		cmd_expect_words(3);
 		dhcp_start();
 		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "static")) {
 		cmd_parse_system_ip_static();
 	} else if (cmd_compare(2, "show")) {
+		cmd_expect_words(3);
 		cmd_parse_system_ip_show();
 	}
 }
 
+// system ip static 10.10.10.10/24
 void cmd_parse_system_ip_static(void)
 {
-	if (cmd_words_len < 4)
-		return;
+	cmd_expect_words(4);
 
 	if (parse_ip_with_cidr(cmd_words_b[3]) == 0) {
 		return;
@@ -160,8 +167,8 @@ void cmd_parse_system_ip_static(void)
 // system mac show
 void cmd_parse_system_mac(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(3);
+
 	if (cmd_compare(2, "show")) {
 		cmd_parse_system_mac_show();
 	} else if (cmd_compare(2, "set")) {
@@ -171,6 +178,7 @@ void cmd_parse_system_mac(void)
 
 void cmd_parse_system_mac_show(void)
 {
+	cmd_expect_words(3);
 	print_string("Current MAC: ");
 	print_mac(uip_ethaddr.addr);
 	write_char('\n');
@@ -178,8 +186,7 @@ void cmd_parse_system_mac_show(void)
 }
 void cmd_parse_system_mac_set(void)
 {
-	if (cmd_words_len < 4)
-		return;
+	cmd_expect_words(4);
 
 	if (parse_mac(cmd_words_b[3]) == 0)
 		return;
@@ -204,8 +211,7 @@ void cmd_parse_system_mac_set(void)
 // system mac-table [show|clear]
 void cmd_parse_system_mac_table(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_expect_words(3);
 
 	if (cmd_compare(2, "show")) {
 		port_l2_learned();
@@ -216,19 +222,20 @@ void cmd_parse_system_mac_table(void)
 	}
 }
 
+// system mgmt-vlan show
 void cmd_parse_system_mgmt_vlan_show(void)
 {
+	cmd_expect_words(3);
 	print_string("Management VLAN: ");
 	print_short(management_vlan);
 	write_char('\n');
 	cmd_status = CMD_OK;
 }
 
-//system mgmt-vlan set x
+// system mgmt-vlan set x
 void cmd_parse_system_mgmt_vlan_set(void)
 {
-	if (cmd_words_len < 4)
-		return;
+	cmd_expect_words(4);
 
 	if (atoi_short_word(cmd_words_b[3]) == 0 || atoi_results_short > 4094 || atoi_results_short == 0)
 		return;
@@ -251,8 +258,7 @@ void cmd_parse_system_mgmt_vlan_set(void)
 // system mgmt-vlan [set|show]
 void cmd_parse_system_mgmt_vlan(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(3);
 
 	if (cmd_compare(2, "show")) {
 		cmd_parse_system_mgmt_vlan_show();
@@ -261,17 +267,18 @@ void cmd_parse_system_mgmt_vlan(void)
 	}
 }
 
+// system ntp show
 void cmd_parse_system_ntp_show(void)
 {
+	cmd_expect_words(3);
 	ntp_show();
 	ntp_show_time();
 	cmd_status = CMD_OK;
 }
-
+// system ntp
 void cmd_parse_system_ntp(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(2);
 
 	if (cmd_compare(2, "server")) {
 		cmd_parse_system_ntp_server();
@@ -282,9 +289,11 @@ void cmd_parse_system_ntp(void)
 	} else if (cmd_compare(2, "show")) {
 		cmd_parse_system_ntp_show();
 	} else if (cmd_compare(2, "on")) {
+		cmd_expect_words(3);
 		ntp_start();
 		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "off")) {
+		cmd_expect_words(3);
 		ntp_stop();
 		cmd_status = CMD_OK;
 	}
@@ -292,10 +301,9 @@ void cmd_parse_system_ntp(void)
 
 void cmd_parse_system_ntp_interval(void)
 {
-	if (cmd_words_len < 4)
-		return;
+	cmd_expect_words(4);
 
-	if (!atoi_short(cmd_words_b[3]) || !atoi_results_short || atoi_results_short > 1440)
+	if (!atoi_short_word(cmd_words_b[3]) || !atoi_results_short || atoi_results_short > 1440)
 		return;
 
 	ntp_state.interval = atoi_results_short;
@@ -304,8 +312,7 @@ void cmd_parse_system_ntp_interval(void)
 
 void cmd_parse_system_ntp_timezone(void)
 {
-	if (cmd_words_len < 4)
-		return;
+	cmd_expect_words(4);
 
 	__xdata uint8_t *s = &cmd_buffer[cmd_words_b[3]];
 	uint8_t neg = 0, h = 0, m = 0, n = 0;
@@ -336,11 +343,10 @@ void cmd_parse_system_ntp_timezone(void)
 	ntp_state.offset = neg ? -(int16_t)v : (int16_t)v;
 	cmd_status = CMD_OK;
 }
-
+// system ntp server blah
 void cmd_parse_system_ntp_server(void)
 {
-	if (cmd_words_len < 4)
-		return;
+	cmd_expect_words(4);
 
 	__xdata uint8_t *s = &cmd_buffer[cmd_words_b[3]];
 	uint8_t n;
@@ -357,10 +363,10 @@ void cmd_parse_system_ntp_server(void)
 }
 
 
+// system password
 void cmd_parse_system_password(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(3);
 
 	// cmd_words_len can be more if a SPACE in the password
 	uint8_t i = cmd_words_b[2];
@@ -377,17 +383,19 @@ void cmd_parse_system_password(void)
 	cmd_status = CMD_OK;
 }
 
+// system reboot
 void cmd_parse_system_reboot(void)
 {
+	cmd_expect_words(2);
 	print_string("\nREBOOT\n\n");
 	reset_chip();
 	cmd_status = CMD_OK;
 }
 
+// system session-timeout blah
 void cmd_parse_system_session_timeout(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_expect_words(3);
 
 	if (!atoi_short_word(cmd_words_b[2]) || !atoi_results_short)
 		return;
@@ -396,19 +404,21 @@ void cmd_parse_system_session_timeout(void)
 	cmd_status = CMD_OK;
 }
 
+// system syslog [server|port|on|off|show]
 void cmd_parse_system_syslog(void)
 {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(3);
 
 	if (cmd_compare(2, "server")) {
 		cmd_parse_system_syslog_server();
 	} else if (cmd_compare(2, "port")) {
 		cmd_parse_system_syslog_port();
 	}else if (cmd_compare(2, "on")) {
+		cmd_expect_words(3);
 		syslog_start();
 		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "off")) {
+		cmd_expect_words(3);
 		syslog_stop();
 		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "show")) {
@@ -418,8 +428,7 @@ void cmd_parse_system_syslog(void)
 
 void cmd_parse_system_syslog_server(void)
 {
-	if (cmd_words_len < 4)
-		return;
+	cmd_expect_words(4);
 
 	if (parse_ip(cmd_words_b[3]) == 0)
 		return;
@@ -437,13 +446,12 @@ void cmd_parse_system_syslog_server(void)
 	cmd_status = CMD_OK;
 }
 
+// system syslog port blah
 void cmd_parse_system_syslog_port(void)
 {
+	cmd_expect_words(4);
 
-	if (cmd_words_len < 4)
-		return;
-
-	if (!atoi_short(cmd_words_b[3]) || !atoi_results_short)
+	if (!atoi_short_word(cmd_words_b[3]) || !atoi_results_short)
 		return;
 
 	// The port is frozen into the connection by uip_udp_new(), so
@@ -458,9 +466,10 @@ void cmd_parse_system_syslog_port(void)
 	cmd_status = CMD_OK;
 }
 
-
+// system syslog show
 void cmd_parse_system_syslog_show(void)
 {
+	cmd_expect_words(3);
 	print_string("Current syslog status: ");
 	if (syslog_state.enabled) {
 		print_string("enabled, sending to ");
