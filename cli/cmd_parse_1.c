@@ -40,6 +40,7 @@ void cmd_parse_history(void) {
 			write_char(cmd_history[p]);
 		p = (p + 1) & CMD_HISTORY_MASK;
 	}
+	cmd_status = CMD_OK;
 }
 
 void clear_command_history(void) __banked {
@@ -120,6 +121,7 @@ void print_sw_version(void) __banked {
 	print_string("\nHardware: ");
 	print_string(machine.machine_name);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug(void) {
@@ -169,7 +171,7 @@ void cmd_parse_lag(void) {
 	if (cmd_words_len < 3)
 		return;
 
-	if (atoi_byte(cmd_words_b[1]) != 1 || atoi_results_u8 > 4 || atoi_results_u8 < 1)
+	if (atoi_byte_word(cmd_words_b[1]) != 1 || atoi_results_u8 > 4 || atoi_results_u8 < 1)
 		return;
 
 	cmd_parse_lag_NUMBER();
@@ -237,7 +239,7 @@ void cmd_parse_vlan(void) {
 	vlan_settings.members = 0;
 	vlan_settings.tagged = 0;
 
-	if (atoi_short(cmd_words_b[1]) == 0)
+	if (atoi_short_word(cmd_words_b[1]) == 0)
 		return;
 
 	if (atoi_results_short > 4094 || atoi_results_short == 0)

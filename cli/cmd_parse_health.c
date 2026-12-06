@@ -229,6 +229,7 @@ void health_show(void) __banked
 	print_string(" mvlan ");
 	print_short(management_vlan);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_health(void)

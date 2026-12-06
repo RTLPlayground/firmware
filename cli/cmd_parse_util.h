@@ -39,6 +39,10 @@ uint8_t atoi_hex(uint8_t idx);
 uint8_t atoi_byte(uint8_t idx);
 uint8_t atoi_short(uint8_t idx);
 
+// parsers that assert the entire string is a number
+uint8_t atoi_byte_word(uint8_t idx);
+uint8_t atoi_short_word(uint8_t idx);
+
 /* Port arguments: the front panel number is translated to the logical port,
  * which is returned in atoi_results_u8. */
 uint8_t cmd_arg_port(uint8_t idx);

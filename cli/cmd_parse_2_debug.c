@@ -104,12 +104,12 @@ void cmd_parse_debug_phyget(void) {
     if (cmd_words_len != 5)
         return;
 
-    if (!atoi_byte(cmd_words_b[2]))
+    if (!atoi_byte_word(cmd_words_b[2]))
         return;
     phy_id = atoi_results_u8;
 
 
-    if (!atoi_byte(cmd_words_b[3]))
+    if (!atoi_byte_word(cmd_words_b[3]))
         return;
     dev_id = atoi_results_u8;
 
@@ -144,12 +144,12 @@ void cmd_parse_debug_physet(void) {
     if (cmd_words_len != 6)
         return;
 
-    if (!atoi_byte(cmd_words_b[2]))
+    if (!atoi_byte_word(cmd_words_b[2]))
         return;
 
     phy_id = atoi_results_u8;
 
-    if (!atoi_byte(cmd_words_b[3]))
+    if (!atoi_byte_word(cmd_words_b[3]))
         return;
 
     dev_id = atoi_results_u8;

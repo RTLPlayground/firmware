@@ -215,7 +215,7 @@ void cmd_parse_system_mgmt_vlan_set(void) {
     if (cmd_words_len < 4)
         return;
 
-    if (atoi_short(cmd_words_b[3]) == 0 || atoi_results_short > 4094 || atoi_results_short == 0)
+    if (atoi_short_word(cmd_words_b[3]) == 0 || atoi_results_short > 4094 || atoi_results_short == 0)
         return;
 
     uint16_t new_mgmt_vlan = atoi_results_short;
@@ -365,7 +365,7 @@ void cmd_parse_system_session_timeout(void) {
     if (cmd_words_len < 3)
         return;
 
-    if (!atoi_short(cmd_words_b[2]) || !atoi_results_short)
+    if (!atoi_short_word(cmd_words_b[2]) || !atoi_results_short)
         return;
 
     session_timeout = atoi_results_short;

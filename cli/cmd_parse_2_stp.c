@@ -44,6 +44,8 @@ void parse_and_set_stp_state(uint8_t port) {
     } else if (cmd_compare(3, "mcheck")) {
         if (stp_enabled)
             stp_port_mcheck(port);
+    } else {
+        return;
     }
     cmd_status = CMD_OK;
 }
@@ -72,11 +74,13 @@ void parse_and_set_stp_p2p(uint8_t port) {
         stp_pp2p[port] = 1;
     else if (cmd_compare(3, "off"))
         stp_pp2p[port] = 2;
+    else
+        return;
     cmd_status = CMD_OK;
 }
 
 void parse_and_set_stp_priority(uint8_t port) {
-    if (!atoi_byte(cmd_words_b[3]))
+    if (!atoi_byte_word(cmd_words_b[3]))
         return;
     if (atoi_results_u8 > 240 || (atoi_results_u8 & 0x0f))
         return;
@@ -85,7 +89,6 @@ void parse_and_set_stp_priority(uint8_t port) {
 }
 
 void parse_and_set_stp_guard(uint8_t port) {
-
     if (!cmd_compare(3, "bpdu") && !cmd_compare(3, "root") && !cmd_compare(3, "none"))
         return;
 
@@ -108,5 +111,7 @@ void parse_and_set_stp_filter(uint8_t port) {
         stp_pflags[port] |= STP_PF_FILTER;
     else if (cmd_compare(3, "off"))
         stp_pflags[port] &= ~STP_PF_FILTER;
+    else
+        return;
     cmd_status = CMD_OK;
 }

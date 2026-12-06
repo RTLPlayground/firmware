@@ -119,14 +119,15 @@ void cmd_parse_port_NUMBER_show(void) {
 
 // port 1 name hello
 void cmd_parse_port_NUMBER_name(void) {
-    if (cmd_words_len < 4)
+    if (cmd_words_len < 3)
         return;
 
-    // ROB TODO validate before set
     uint8_t i = 0;
-    while ( (i < PORT_NAME_SIZE-1) && (cmd_buffer[cmd_words_b[3] + i] != NUL) ) {
-        port_names[phy_settings.port][i] = name_char(cmd_buffer[cmd_words_b[3] + i]);
-        i++;
+    if (cmd_words_len > 3) {
+        while ( (i < PORT_NAME_SIZE-1) && (cmd_buffer[cmd_words_b[3] + i] != NUL) ) {
+            port_names[phy_settings.port][i] = name_char(cmd_buffer[cmd_words_b[3] + i]);
+            i++;
+        }
     }
 
     port_names[phy_settings.port][i] = NUL;
@@ -212,7 +213,7 @@ void cmd_parse_port_NUMBER_mtu(void) {
     if (cmd_words_len < 4)
         return;
 
-    if (atoi_short(cmd_words_b[3]) == 0 || atoi_results_short < 64 || atoi_results_short > 0x3fff)
+    if (atoi_short_word(cmd_words_b[3]) == 0 || atoi_results_short < 64 || atoi_results_short > 0x3fff)
         return;
 
     REG_WRITE(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t) phy_settings.port << 8),
@@ -297,7 +298,7 @@ void cmd_parse_port_NUMBER_pvid(void) {
     if (cmd_words_len < 4)
         return;
 
-    if (atoi_short(cmd_words_b[3]) == 0 || atoi_results_short > 4094)
+    if (atoi_short_word(cmd_words_b[3]) == 0 || atoi_results_short > 4094)
         return;
 
     port_pvid_set(phy_settings.port, atoi_results_short);
@@ -309,7 +310,7 @@ void cmd_parse_port_NUMBER_untagged(void) {
     if (cmd_words_len < 4)
         return;
 
-    if (atoi_short(cmd_words_b[3]) == 0)
+    if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
 
     if (atoi_results_short > 4094 || atoi_results_short == 0)
@@ -324,7 +325,7 @@ void cmd_parse_port_NUMBER_tagged(void) {
     if (cmd_words_len < 4)
         return;
 
-    if (atoi_short(cmd_words_b[3]) == 0)
+    if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
 
     if (atoi_results_short > 4094 || atoi_results_short == 0)
@@ -339,7 +340,7 @@ void cmd_parse_port_NUMBER_remove_untagged(void) {
     if (cmd_words_len < 4)
         return;
 
-    if (atoi_short(cmd_words_b[3]) == 0)
+    if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
 
     if (atoi_results_short > 4094 || atoi_results_short == 0)
@@ -354,7 +355,7 @@ void cmd_parse_port_NUMBER_remove_tagged(void) {
     if (cmd_words_len < 4)
         return;
 
-    if (atoi_short(cmd_words_b[3]) == 0)
+    if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
 
     if (atoi_results_short > 4094 || atoi_results_short == 0)
@@ -464,6 +465,9 @@ void cmd_parse_port_NUMBER_mirror_from_show(void) {
 
 // port x mirror-from ports 3 4 5
 void cmd_parse_port_NUMBER_mirror_from_ports(void) {
+    if (cmd_words_len < 5)
+        return;
+
     uint8_t w = 4;
     __xdata uint16_t rx_pmask = 0;
     __xdata uint16_t tx_pmask = 0;
@@ -707,6 +711,8 @@ void cmd_parse_port_NUMBER_ingress_filter(void) {
     } else
         return;
 
-    port_ingress_filter(phy_settings.port, mode);
+    if (!port_ingress_filter(phy_settings.port, mode))
+        return;
+
     cmd_status = CMD_OK;
 }
