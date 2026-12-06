@@ -157,11 +157,7 @@ void cmd_parse_port_NUMBER_cabletest_run(void) {
     cmd_status = CMD_OK;
 }
 
-//port 1 speed <x> <duplex>
-void cmd_parse_port_NUMBER_speed(void) {
-    if (cmd_words_len < 4)
-        return;
-
+void set_phy_speed(void) {
     if (cmd_compare(3, "10m")) {
         phy_settings.speed = PHY_SPEED_10M;
         if (cmd_words_len == 5 && cmd_compare(4, "half"))
@@ -191,6 +187,40 @@ void cmd_parse_port_NUMBER_speed(void) {
     }
 
     phy_set_speed();
+    cmd_status = CMD_OK;
+}
+
+void set_sfp_speed(int8_t slot) {
+    if (cmd_compare(3, "10g")) {
+        sfp_speed[slot] = SFP_SPEED_10G;
+    } else if (cmd_compare(3, "2g5")) {
+        sfp_speed[slot] = SFP_SPEED_2G5;
+    } else if (cmd_compare(3, "1g")) {
+        sfp_speed[slot] = SFP_SPEED_1G;
+    } else if (cmd_compare(3, "100m")) {
+        sfp_speed[slot] = SFP_SPEED_100M;
+    } else if (cmd_compare(3, "auto")) {
+        sfp_speed[slot] = SFP_SPEED_AUTO;
+    } else {
+        return;
+    }
+
+    sfp_pins_last |= 0x1 << (slot << 2);
+    handle_sfp();
+    cmd_status = CMD_OK;
+}
+
+//port 1 speed <x> <duplex>
+void cmd_parse_port_NUMBER_speed(void) {
+    if (cmd_words_len < 4)
+        return;
+
+    int8_t sds = port_to_sds(port);
+    if (sds < 0 || machine.sds_settings[sds].usage != SDS_SFP) {
+        set_phy_speed();
+    } else {
+        set_sfp_speed(sds);
+    }
     cmd_status = CMD_OK;
 }
 
@@ -502,10 +532,8 @@ void cmd_parse_port_NUMBER_eee(void) {
 
     if (cmd_compare(3, "show")) {
         port_eee_status(phy_settings.port);
-        cmd_status = CMD_OK;
     } else if (cmd_compare(3, "disable")) {
         port_eee_disable(phy_settings.port);
-        cmd_status = CMD_OK;
     } else if (cmd_compare(3, "speed")) {
         cmd_parse_port_NUMBER_eee_speed();
     }
@@ -542,7 +570,6 @@ void cmd_parse_port_NUMBER_eee_speed(void) {
 	}*/
 
     port_eee_enable(phy_settings.port, speed);
-    cmd_status = CMD_OK;
 }
 
 // port 1 bw [in|out|show]
