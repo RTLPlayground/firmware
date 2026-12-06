@@ -1815,6 +1815,34 @@ static void scen_migrate_back(void)
 	check(last_tx[1].version == 2, "an RST BPDU after the migrate time switches it back to RSTP");
 }
 
+static void scen_guard_acts_once(void)
+{
+	struct sim_bpdu r = rogue_on(3);
+	int writes;
+
+	printf("70. a guard that has stopped a port is not run again for every BPDU\n");
+	reset_all();
+	sim_cmd("stp port 4 guard bpdu");
+	links_set(1 << 3);
+	secs(6);
+	bpdu_in(&r);
+	check(stp_pflags[3] & STP_PF_TRIPPED, "the BPDU trips the BPDU guard on port 4");
+	writes = mstp_writes;
+	for (int i = 0; i < 10; i++)
+		bpdu_in(&r);
+	check(mstp_writes == writes, "ten more BPDUs write nothing to the port state");
+	reset_all();
+	sim_cmd("stp port 4 guard root");
+	links_set(1 << 3);
+	secs(6);
+	bpdu_in(&r);
+	check_state(3, 1, "a better root on a root guard port blocks it");
+	writes = mstp_writes;
+	for (int i = 0; i < 10; i++)
+		bpdu_in(&r);
+	check(mstp_writes == writes && port_state(3) == 1, "ten more of them keep it blocked without a write");
+}
+
 static void scen_legacy_root_tcn(void)
 {
 	struct sim_bpdu r;
@@ -1927,6 +1955,21 @@ static void scen_agreement_from_alternate(void)
 	bpdu_in(&agree);
 	tick(2);
 	check_state(1, 3, "the agreement in an alternate-role BPDU opens it");
+}
+
+static void scen_admin_edge_link_up(void)
+{
+	printf("72. an admin edge port forwards as soon as its link comes up\n");
+	reset_all();
+	sim_cmd("stp port 4 edge on");
+	links_set(1 << 3);
+	secs(2);
+	check_state(3, 3, "port 4 forwards within two seconds of link up");
+	links_set(0);
+	secs(2);
+	links_set(1 << 3);
+	secs(2);
+	check_state(3, 3, "and again after the link went away and came back");
 }
 
 static void scen_timer_relation(void)
@@ -2654,9 +2697,11 @@ int main(int argc, char **argv)
 	scen_migrate_to_stp();
 	scen_migrate_back();
 	scen_legacy_root_tcn();
+	scen_guard_acts_once();
 	scen_alternate_agrees();
 	scen_agreement_from_alternate();
 	scen_timer_relation();
+	scen_admin_edge_link_up();
 	scen_recent_root();
 	scen_recent_backup();
 	scen_short_bpdu();
