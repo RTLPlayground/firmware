@@ -31,6 +31,10 @@ __xdata uint8_t cmd_words_b[N_WORDS];
 // Error set by commands
 __xdata uint8_t cmd_status;
 
+// Whether to use permit old format as well
+// set only for boot
+__xdata uint8_t cmd_back_compat;
+
 // Parse command into words
 // cmd_words_len contains the number of words found.
 // cmd_words_b[] contains only start of a word offset.
@@ -80,6 +84,58 @@ void cmd_tokenize(void) __banked
 	}
 }
 
+//remove these
+void back_compat_handlers(void) {
+	// OLD HANDLERS HERE:
+	if (cmd_words_len >= 1) {
+		if (cmd_compare(0, "sfp")) {
+			cmd_parse_sfp();
+		} else if (cmd_compare(0, "port")) {
+			cmd_parse_port__();
+		} else if (cmd_compare(0, "mtu")) {
+			cmd_parse_mtu__();
+		} else if (cmd_compare(0, "ip")) {
+			cmd_parse_ip__();
+		} else if (cmd_compare(0, "gw")) {
+			cmd_parse_gw__();
+		} else if (cmd_compare(0, "netmask")) {
+			cmd_parse_netmask__();
+		} else if (cmd_compare(0, "igmp")) {
+			cmd_parse_igmp__();
+		} else if (cmd_compare(0, "mac")) {
+			cmd_parse_mac__();
+		} else if (cmd_compare(0, "hostname")) {
+			cmd_parse_hostname__();
+		} else if (cmd_compare(0, "stp")) {
+			cmd_parse_stp__();
+#ifdef HEALTH
+		} else if (cmd_compare(0, "health")) {
+			cmd_parse_health();
+#endif
+		} else if (cmd_compare(0, "lacp")) {
+			cmd_parse_lacp__();
+		} else if (cmd_compare(0, "pvid")) {
+			cmd_parse_pvid__();
+		} else if (cmd_compare(0, "vlan")) {
+			cmd_parse_vlan__();
+		} else if (cmd_compare(0, "lag")) {
+			cmd_parse_lag__();
+		} else if (cmd_compare(0, "laghash")) {
+			cmd_parse_laghash__();
+		} else if (cmd_compare(0, "passwd")) {
+			cmd_parse_passwd__();
+		} else if (cmd_compare(0, "eee")) {
+			cmd_parse_eee__();
+
+		} else if (cmd_compare(0, "ingress")) {
+			cmd_parse_ingress__();
+		} else if (cmd_compare(0, "session")) {
+			cmd_parse_session__();
+		} else {
+			cmd_error("Unknown command\n");
+		}
+	}
+}
 // Identify command
 void cmd_parser(void) __banked
 {
@@ -122,63 +178,11 @@ void cmd_parser(void) __banked
 		cmd_parse_vlan();
 	}
 
+	if (cmd_back_compat)
+		back_compat_handlers();
 
-
-
-
-
-// OLD HANDLERS HERE:
-	if (cmd_words_len >= 1) {
-		if (cmd_compare(0, "sfp")) {
-			cmd_parse_sfp();
-		} else if (cmd_compare(0, "port")) {
-			cmd_parse_port__();
-		} else if (cmd_compare(0, "mtu")) {
-			cmd_parse_mtu();
-		} else if (cmd_compare(0, "ip")) {
-			cmd_parse_ip();
-		} else if (cmd_compare(0, "gw")) {
-			cmd_parse_gw();
-		} else if (cmd_compare(0, "netmask")) {
-			cmd_parse_netmask();
-		} else if (cmd_compare(0, "igmp")) {
-			cmd_parse_igmp();
-		} else if (cmd_compare(0, "mac")) {
-			cmd_parse_mac();
-		} else if (cmd_compare(0, "hostname")) {
-			cmd_parse_hostname();
-		} else if (cmd_compare(0, "stp")) {
-			cmd_parse_stp__();
-#ifdef HEALTH
-		} else if (cmd_compare(0, "health")) {
-			cmd_parse_health();
-#endif
-		} else if (cmd_compare(0, "lacp")) {
-			cmd_parse_lacp();
-		} else if (cmd_compare(0, "pvid")) {
-			cmd_parse_pvid();
-		} else if (cmd_compare(0, "vlan")) {
-			cmd_parse_vlan__();
-		} else if (cmd_compare(0, "lag")) {
-			cmd_parse_lag__();
-		} else if (cmd_compare(0, "laghash")) {
-			cmd_parse_laghash();
-		} else if (cmd_compare(0, "passwd")) {
-			cmd_parse_passwd();
-		} else if (cmd_compare(0, "eee")) {
-			cmd_parse_eee();
-
-		} else if (cmd_compare(0, "ingress")) {
-			cmd_parse_ingress();
-		} else if (cmd_compare(0, "session")) {
-			cmd_parse_session();
-		} else {
-			cmd_error("Unknown command\n");
-		}
-
-		if (save_cmd && cmd_words_len && cmd_status == CMD_OK)
-			cmd_history_save();
-	}
+	if (save_cmd && cmd_words_len && cmd_status == CMD_OK)
+		cmd_history_save();
 }
 
 #define FLASH_READ_BURST_SIZE 0x100
@@ -189,6 +193,7 @@ void cmd_parser(void) __banked
 #endif
 void execute_config(void) __banked
 {
+	cmd_back_compat = 1;
 	__xdata uint32_t pos = CONFIG_START;
 	__xdata uint8_t pages_left = CONFIG_LEN / FLASH_READ_BURST_SIZE;
 
@@ -246,6 +251,7 @@ config_done:
 	// Start saving commands to cmd_history
 	clear_command_history();
 	save_cmd = 1;
+	cmd_back_compat = 0;
 }
 
 

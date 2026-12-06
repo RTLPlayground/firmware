@@ -32,7 +32,7 @@ static inline uint8_t isnumber(uint8_t l)
 	return (l <= ('9'-'0'));
 }
 
-void cmd_parse_eee(void)
+void cmd_parse_eee__(void)
 {
 	__xdata int8_t port = -1;
 	__xdata uint8_t speed = EEE_2G5;
@@ -174,7 +174,7 @@ void cmd_parse_gpio(void) {
 	}
 }
 
-void cmd_parse_gw(void)
+void cmd_parse_gw__(void)
 {
 	if (cmd_words_len == 1) {
 		print_string("Current gw: ");
@@ -238,7 +238,7 @@ void cmd_history_save(void)
 	} while (i);
 }
 
-void cmd_parse_hostname(void)
+void cmd_parse_hostname__(void)
 {
 	/* "hostname" alone reports the current name; "hostname <text>"
 	 * sets it, sanitized to JSON-safe printable ASCII. A name with
@@ -262,7 +262,7 @@ void cmd_parse_hostname(void)
 	}
 }
 
-void cmd_parse_igmp(void)
+void cmd_parse_igmp__(void)
 {
 	if (cmd_compare(1, "on"))
 		igmp_enable();
@@ -291,7 +291,7 @@ bool vlan_ingress_mode_parse(char c, __xdata vlan_ingress_mode_t *mode)
 	}
 }
 
-void cmd_parse_ingress(void)
+void cmd_parse_ingress__(void)
 {
 	if (cmd_words_len < 2) {
 		goto err;
@@ -341,7 +341,7 @@ err:
 	cmd_error("ingress [p]<u/t/a>...\n");
 }
 
-void cmd_parse_ip(void)
+void cmd_parse_ip__(void)
 {
 	if (cmd_compare(1, "dhcp")) {
 		dhcp_start();
@@ -372,7 +372,7 @@ void cmd_parse_ip(void)
 	}
 }
 
-void cmd_parse_lacp(void)
+void cmd_parse_lacp__(void)
 {
 	if (cmd_compare(1, "show"))
 		lacp_show();
@@ -457,7 +457,7 @@ err:
 	cmd_error("lag (show | <1-4> (d | [lacp] <port>...))\n");
 }
 
-void cmd_parse_laghash(void)
+void cmd_parse_laghash__(void)
 {
 	// Parse group, expect only one number 0-9.
 	if (cmd_words_len < 3 || atoi_byte(cmd_words_b[1]) != 1)
@@ -510,7 +510,7 @@ void cmd_parse_leds(void)
 // re-registers the static L2 management entry so the change applies without a
 // reboot. As a regular command a "mac ..." line in the startup config applies
 // on every boot (execute_config runs before the final static L2 entry).
-void cmd_parse_mac(void)
+void cmd_parse_mac__(void)
 {
 	if (cmd_words_len == 1) {
 		print_string("Current MAC: ");
@@ -543,7 +543,7 @@ void cmd_parse_mac(void)
 	print_string("Save the startup config to keep it across reboots\n");
 }
 
-void cmd_parse_mtu(void)
+void cmd_parse_mtu__(void)
 {
 	uint8_t p;
 
@@ -579,7 +579,7 @@ err:
 	return;
 }
 
-void cmd_parse_netmask(void)
+void cmd_parse_netmask__(void)
 {
 	if (cmd_words_len == 1) {
 		print_string("Current netmask: ");
@@ -596,64 +596,7 @@ void cmd_parse_netmask(void)
 	write_char('\n');
 }
 
-void cmd_parse_ntp(void) __banked __reentrant
-{
-	if (cmd_compare(0, "time")) {
-		ntp_show_time();
-		return;
-	}
-	if (cmd_words_len < 2) {
-		ntp_show();
-		return;
-	}
-	if (cmd_compare(1, "on")) {
-		ntp_start();
-		return;
-	}
-	if (cmd_compare(1, "off")) {
-		ntp_stop();
-		return;
-	}
-	if (cmd_words_len < 3)
-		goto err;
-	/*if (cmd_compare(1, "server")) {
-		if (!ntp_cli_server())
-			goto err;
-		if (ntp_state.enabled)
-			ntp_start();
-		return;
-	}*/
-	if (cmd_compare(1, "interval")) {
-		if (!atoi_short(cmd_words_b[2]) || !atoi_results_short || atoi_results_short > 1440)
-			goto err;
-		ntp_state.interval = atoi_results_short;
-		return;
-	}
-	/*
-	if (cmd_compare(1, "timezone")) {
-		if (!ntp_cli_timezone())
-			goto err;
-		return;
-	}*/
-	if (cmd_compare(1, "dst")) {
-		if (cmd_compare(2, "off"))
-			ntp_state.dst = NTP_DST_OFF;
-		else if (cmd_compare(2, "eu"))
-			ntp_state.dst = NTP_DST_EU;
-		else if (cmd_compare(2, "us"))
-			ntp_state.dst = NTP_DST_US;
-		else
-			goto err;
-		return;
-	}
-err:
-	cmd_status = CMD_ERR_INVALID_ARGUMENT;
-	print_string("Error: ntp [on|off|server <name>|interval <1-1440>|timezone <+hh:mm>|dst off|eu|us]\n");
-}
-
-
-
-void cmd_parse_passwd(void)
+void cmd_parse_passwd__(void)
 {
 	// cmd_words_len can be more then 2 if a SPACE in the password.
 	if (cmd_words_len >= 2) {
@@ -881,7 +824,7 @@ void cmd_parse_port__(void)
 	}
 }
 
-void cmd_parse_pvid(void)
+void cmd_parse_pvid__(void)
 {
 	if (cmd_words_len == 3 && cmd_arg_port_separator(cmd_words_b[1]) != 0
 	    && atoi_short(cmd_words_b[2]) && atoi_results_short <= 4094)
@@ -1063,7 +1006,7 @@ void cmd_parse_sdsset(void)
 	write_char('\n');
 }
 
-void cmd_parse_session(void)
+void cmd_parse_session__(void)
 {
 	if (cmd_words_len >= 2) {
 		/* atoi_short() returns zero for no digits and for a value past
