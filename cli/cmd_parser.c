@@ -81,6 +81,10 @@ void cmd_parser(void) __banked
 		cmd_parse_stp();
 	} else if (cmd_compare(0, "system")) {
 		cmd_parse_system();
+#ifdef HEALTH
+	} else if (cmd_compare(0, "health")) {
+		cmd_parse_health();
+#endif
 	} else if (cmd_compare(0, "vlan")) {
 		cmd_parse_vlan();
 	}

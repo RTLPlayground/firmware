@@ -830,10 +830,6 @@ void back_compat_handlers(void) {
 			cmd_parse_hostname__();
 		} else if (cmd_compare(0, "stp")) {
 			cmd_parse_stp__();
-#ifdef HEALTH
-		} else if (cmd_compare(0, "health")) {
-			cmd_parse_health();
-#endif
 		} else if (cmd_compare(0, "lacp")) {
 			cmd_parse_lacp__();
 		} else if (cmd_compare(0, "pvid")) {
