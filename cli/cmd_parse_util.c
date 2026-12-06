@@ -7,6 +7,7 @@
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
 #include "machine.h"
+#include "../rtl837x_common.h"
 
 #pragma codeseg BANK2
 #pragma constseg BANK2
@@ -406,7 +407,7 @@ err:
 
 void cmd_error(__code const char *msg)
 {
-	err_status = ERR_INVALID_ARGUMENT;
+	cmd_status = CMD_ERR_INVALID_ARGUMENT;
 	print_string("Error: ");
 	print_string(msg);
 }
@@ -419,5 +420,19 @@ uint8_t name_char(uint8_t c)
 	return c;
 }
 
+static inline uint8_t isnumber(uint8_t l)
+{
+	// return (l >= '0' && l <= '9');
+	l -= '0';
+	return (l <= ('9'-'0'));
+}
 
+static inline uint8_t isletter(uint8_t l)
+{
+	// return (l >= 'a' && l <= 'z') || (l >= 'A' && l <= 'Z');
 
+	// Make it lowercase
+	l |= 0x20;
+	l -= 'a';
+	return (l <= ('z'-'a'));
+}

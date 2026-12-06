@@ -28,6 +28,7 @@ void cmd_parse_system_dns(void)
 		}
 		memcpy(dns_state.server[0], ip1, 4);
 		memcpy(dns_state.server[1], ip2, 4);
+		cmd_status = CMD_OK;
 	}
 }
 
@@ -36,18 +37,23 @@ void cmd_parse_system_dst(void)
 	if (cmd_words_len < 3)
 		return;
 
-	if (cmd_compare(2, "off"))
+	if (cmd_compare(2, "off")) {
 		ntp_state.dst = NTP_DST_OFF;
-	else if (cmd_compare(2, "eu"))
+		cmd_status = CMD_OK;
+	} else if (cmd_compare(2, "eu")) {
 		ntp_state.dst = NTP_DST_EU;
-	else if (cmd_compare(2, "us"))
+		cmd_status = CMD_OK;
+	} else if (cmd_compare(2, "us")) {
 		ntp_state.dst = NTP_DST_US;
+		cmd_status = CMD_OK;
+	}
 }
 
 void cmd_parse_system_factory_reset(void)
 {
 	print_string("\nFACTORY RESET\n\n");
 	flash_default_config();
+	cmd_status = CMD_OK;
 }
 // system hostname set <name>
 // system hostname show
@@ -63,31 +69,33 @@ void cmd_parse_system_hostname(void)
 	}
 }
 
+// system hostname set blah
 void cmd_parse_system_hostname_set(void)
 {
+	if (cmd_words_len != 4)
+		return;
 
 	__xdata uint8_t *src = &cmd_buffer[cmd_words_b[3]];
 	uint8_t len = 0;
 
-	while (len < sizeof(hostname)) {
-		if (src[len] == NUL)
-			break;
-		if (src[len] != name_char(src[len])) {
+	while (src[len] != NUL && src[len] != ' ') {
+		if (len == sizeof(hostname) - 1)
 			return;
-		}
+		if (src[len] != name_char(src[len]))
+			return;
 		len++;
 	}
-	if (len == sizeof(hostname) && src[len] != NUL) {
-		return;
-	}
 
-	memcpy(hostname, src, len + 1);
+	memcpy(hostname, src, len);
+	hostname[len] = NUL;
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_hostname_show(void)
 {
 	print_string_x(hostname);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_ip_show(void)
@@ -106,6 +114,7 @@ void cmd_parse_system_ip_show(void)
 		print_string(" (static)");
 	}
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_ip(void)
@@ -114,6 +123,7 @@ void cmd_parse_system_ip(void)
 		return;
 	if (cmd_compare(2, "dhcp")) {
 		dhcp_start();
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "static")) {
 		cmd_parse_system_ip_static();
 	} else if (cmd_compare(2, "show")) {
@@ -126,18 +136,24 @@ void cmd_parse_system_ip_static(void)
 	if (cmd_words_len < 4)
 		return;
 
-	if (parse_ip_with_cidr(cmd_words_b[1]) != 0) {
-		uint8_t mask[4];
-		uint8_t bits = ip_prefix;
-
-		uip_ipaddr(&uip_hostaddr, ip[0], ip[1], ip[2], ip[3]);
-
-		for (uint8_t i = 0; i < 4; i++) {
-			mask[i] = bits >= 8 ? 255 : bits ? (uint8_t)(255u << (8 - bits)) : 0;
-			bits = bits > 8 ? bits - 8 : 0;
-		}
-		uip_ipaddr(&uip_netmask, mask[0], mask[1], mask[2], mask[3]);
+	if (parse_ip_with_cidr(cmd_words_b[3]) == 0) {
+		return;
 	}
+
+	if (dhcp_state.state)
+		dhcp_stop();
+
+	uint8_t mask[4];
+	uint8_t bits = ip_prefix;
+
+	uip_ipaddr(&uip_hostaddr, ip[0], ip[1], ip[2], ip[3]);
+
+	for (uint8_t i = 0; i < 4; i++) {
+		mask[i] = bits >= 8 ? 255 : bits ? (uint8_t)(255u << (8 - bits)) : 0;
+		bits = bits > 8 ? bits - 8 : 0;
+	}
+	uip_ipaddr(&uip_netmask, mask[0], mask[1], mask[2], mask[3]);
+	cmd_status = CMD_OK;
 }
 
 // system mac set xxx
@@ -158,13 +174,15 @@ void cmd_parse_system_mac_show(void)
 	print_string("Current MAC: ");
 	print_mac(uip_ethaddr.addr);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 void cmd_parse_system_mac_set(void)
 {
 	if (cmd_words_len < 4)
 		return;
 
-	parse_mac(cmd_words_b[3]);
+	if (parse_mac(cmd_words_b[3]) == 0)
+		return;
 
 	if ((mac_parse_result[0] & 0x01) || ((mac_parse_result[0] | mac_parse_result[1] | mac_parse_result[2]) == 0)) {
 		return;
@@ -179,6 +197,7 @@ void cmd_parse_system_mac_set(void)
 
 	print_string("MAC set to: ");
 	print_mac(uip_ethaddr.addr);
+	cmd_status = CMD_OK;
 }
 
 
@@ -190,8 +209,10 @@ void cmd_parse_system_mac_table(void)
 
 	if (cmd_compare(2, "show")) {
 		port_l2_learned();
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "clear")) {
 		port_l2_forget();
+		cmd_status = CMD_OK;
 	}
 }
 
@@ -200,31 +221,34 @@ void cmd_parse_system_mgmt_vlan_show(void)
 	print_string("Management VLAN: ");
 	print_short(management_vlan);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
-//system mgmt-vlan set
+//system mgmt-vlan set x
 void cmd_parse_system_mgmt_vlan_set(void)
 {
 	if (cmd_words_len < 4)
 		return;
 
-	if (atoi_short(cmd_words_b[3]) != 0 || atoi_results_short > 4094 || atoi_results_short == 0)
+	if (atoi_short(cmd_words_b[3]) == 0 || atoi_results_short > 4094 || atoi_results_short == 0)
 		return;
 
-	uint16_t management_vlan = atoi_results_short;
+	uint16_t new_mgmt_vlan = atoi_results_short;
 
 	port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, true);
-	management_vlan = vlan_settings.vlan;
-	port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
+	management_vlan = new_mgmt_vlan;
+	port_l2_static_mgmt(uip_ethaddr.addr, new_mgmt_vlan, false);
 
 	if (dhcp_state.state != DHCP_OFF)
 		dhcp_start();
 
 	print_string("Management VLAN set to ");
-	print_short(management_vlan);
+	print_short(new_mgmt_vlan);
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
+// system mgmt-vlan [set|show]
 void cmd_parse_system_mgmt_vlan(void)
 {
 	if (cmd_words_len < 3)
@@ -241,6 +265,7 @@ void cmd_parse_system_ntp_show(void)
 {
 	ntp_show();
 	ntp_show_time();
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_ntp(void)
@@ -258,8 +283,10 @@ void cmd_parse_system_ntp(void)
 		cmd_parse_system_ntp_show();
 	} else if (cmd_compare(2, "on")) {
 		ntp_start();
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "off")) {
 		ntp_stop();
+		cmd_status = CMD_OK;
 	}
 }
 
@@ -272,6 +299,7 @@ void cmd_parse_system_ntp_interval(void)
 		return;
 
 	ntp_state.interval = atoi_results_short;
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_ntp_timezone(void)
@@ -306,6 +334,7 @@ void cmd_parse_system_ntp_timezone(void)
 		return;
 
 	ntp_state.offset = neg ? -(int16_t)v : (int16_t)v;
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_ntp_server(void)
@@ -324,6 +353,7 @@ void cmd_parse_system_ntp_server(void)
 
 	if (ntp_state.enabled)
 		ntp_start();
+	cmd_status = CMD_OK;
 }
 
 
@@ -346,12 +376,14 @@ void cmd_parse_system_passwd(void)
 	/* Logins made with the old password end here. With one session the next
 	 * login pushed a leftover one out; with several it would stay valid. */
 	session_init();
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_reboot(void)
 {
 	print_string("\nREBOOT\n\n");
 	reset_chip();
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_session_timeout(void)
@@ -363,6 +395,7 @@ void cmd_parse_system_session_timeout(void)
 		return;
 
 	session_timeout = atoi_results_short;
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_syslog(void)
@@ -376,8 +409,10 @@ void cmd_parse_system_syslog(void)
 		cmd_parse_system_syslog_port();
 	}else if (cmd_compare(2, "on")) {
 		syslog_start();
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "off")) {
 		syslog_stop();
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "show")) {
 		cmd_parse_system_syslog_show();
 	}
@@ -401,6 +436,7 @@ void cmd_parse_system_syslog_server(void)
 
 	if (was_enabled)
 		syslog_start();
+	cmd_status = CMD_OK;
 }
 
 void cmd_parse_system_syslog_port(void)
@@ -421,6 +457,7 @@ void cmd_parse_system_syslog_port(void)
 	syslog_state.server_port = atoi_results_short;
 	if (syslog_port_was_on)
 		syslog_start();
+	cmd_status = CMD_OK;
 }
 
 
@@ -435,4 +472,5 @@ void cmd_parse_system_syslog_show(void)
 	} else {
 		print_string("disabled\n");
 	}
+	cmd_status = CMD_OK;
 }
