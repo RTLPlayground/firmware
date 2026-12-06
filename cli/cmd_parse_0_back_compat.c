@@ -1,4 +1,6 @@
 #include "cmd_parse_0_back_compat.h"
+
+#include "cmd_parse_stp.h"
 #include "cmd_parse_util.h"
 
 #pragma codeseg BANK2
@@ -818,4 +820,57 @@ void cmd_parse_vlan__(void)
 	return;
 err:
 	cmd_error("vlan (<vlan-id>|show) [port][t]...\n");
+}
+
+//remove these
+void back_compat_handlers(void) {
+	// OLD HANDLERS HERE:
+	if (cmd_words_len >= 1) {
+		if (cmd_compare(0, "sfp")) {
+			cmd_parse_sfp__();
+		} else if (cmd_compare(0, "port")) {
+			cmd_parse_port__();
+		} else if (cmd_compare(0, "mtu")) {
+			cmd_parse_mtu__();
+		} else if (cmd_compare(0, "ip")) {
+			cmd_parse_ip__();
+		} else if (cmd_compare(0, "gw")) {
+			cmd_parse_gw__();
+		} else if (cmd_compare(0, "netmask")) {
+			cmd_parse_netmask__();
+		} else if (cmd_compare(0, "igmp")) {
+			cmd_parse_igmp__();
+		} else if (cmd_compare(0, "mac")) {
+			cmd_parse_mac__();
+		} else if (cmd_compare(0, "hostname")) {
+			cmd_parse_hostname__();
+		} else if (cmd_compare(0, "stp")) {
+			cmd_parse_stp__();
+#ifdef HEALTH
+		} else if (cmd_compare(0, "health")) {
+			cmd_parse_health();
+#endif
+		} else if (cmd_compare(0, "lacp")) {
+			cmd_parse_lacp__();
+		} else if (cmd_compare(0, "pvid")) {
+			cmd_parse_pvid__();
+		} else if (cmd_compare(0, "vlan")) {
+			cmd_parse_vlan__();
+		} else if (cmd_compare(0, "lag")) {
+			cmd_parse_lag__();
+		} else if (cmd_compare(0, "laghash")) {
+			cmd_parse_laghash__();
+		} else if (cmd_compare(0, "passwd")) {
+			cmd_parse_passwd__();
+		} else if (cmd_compare(0, "eee")) {
+			cmd_parse_eee__();
+
+		} else if (cmd_compare(0, "ingress")) {
+			cmd_parse_ingress__();
+		} else if (cmd_compare(0, "session")) {
+			cmd_parse_session__();
+		} else {
+			cmd_error("Unknown command\n");
+		}
+	}
 }

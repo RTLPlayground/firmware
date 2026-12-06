@@ -26,6 +26,8 @@
 #include "uip/uip.h"
 #include "version.h"
 
+void back_compat_handlers(void);
+
 void cmd_parse_hostname__(void);
 void cmd_parse_eee__(void);
 void cmd_parse_gw__(void);
