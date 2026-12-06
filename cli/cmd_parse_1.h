@@ -40,6 +40,7 @@ void cmd_parse_debug(void);
 void cmd_parse_feature(void);
 void cmd_parse_lag(void);
 void cmd_parse_help(void);
+void cmd_parse_status(void);
 void cmd_parse_port(void);
 void cmd_parse_remove(void);
 void cmd_parse_stp(void);
