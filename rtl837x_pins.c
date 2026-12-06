@@ -184,6 +184,33 @@ void gpio_exp_task(void) __banked
 }
 
 /*
+ * Finish a transfer that the expander state machine left in flight, so that a
+ * blocking user of the same controller does not overwrite its result. Called
+ * from sfp_read_block() before it programs the controller; the wait is bounded
+ * by the same guard the state machine uses.
+ */
+static void gpio_exp_reap(void) __banked
+{
+	uint8_t port;
+
+	if (gpio_exp_state != GPIO_EXP_BUSY)
+		return;
+
+	reg_read(RTL837X_REG_I2C_CTRL);
+	while ((SFR_DATA_0 & 0x1) && !timer_expired(&gpio_exp_io)) {
+		reg_read(RTL837X_REG_I2C_CTRL);
+	}
+
+	if (!(SFR_DATA_0 & 0x3) && !gpio_exp_wr) {
+		reg_read(RTL837X_REG_I2C_OUT);
+		port = gpio_exp_reg & 1;
+		gpio_exp_in[port] = SFR_DATA_0;
+		gpio_exp_sampled |= 1 << port;
+	}
+	gpio_exp_state = GPIO_EXP_IDLE;
+}
+
+/*
  * Programs the four configuration registers. Runs once from setup_i2c(), before
  * the idle hook exists and before anything else uses the bus, so it stays
  * blocking: there is nothing to overlap with at that point.
@@ -322,6 +349,8 @@ bool sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) __banked __reentrant
 	len--;
 	if (len > 15)
 		return false;
+
+	gpio_exp_reap();	/* the expander may hold the controller */
 
 	dev = (reg & 0x80) ? 0x51 : 0x50;	// 0x51 holds the diagnostics, 0x50 the module data
 	reg &= 0x7f;

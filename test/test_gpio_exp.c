@@ -34,6 +34,7 @@ void print_byte(uint8_t b) { (void)b; }
 const struct machine machine = {
 	.machine_name = FRIENDLY_NAME,
 	.gpio_exp = { .addr = 0x21, .i2c = EXP_BUS, .out = { 0x1f, 0x00 }, .dir = { 0x1a, 0x00 } },
+	.sds_settings[0] = { .usage = SDS_SFP, .sds_settings_t.sfp.i2c = EXP_BUS },
 };
 
 static uint8_t *exp_regs;
@@ -114,6 +115,30 @@ static void test_cached_read(void)
 		CHECK(hw_i2c_at(i)->ctrl == CTRL_READ, "read transfer word matches the stock firmware");
 }
 
+/*
+ * The SFP path still reads the module with a blocking transfer. If the expander
+ * has one in flight, sfp_read_block() must capture its result before it programs
+ * the controller, otherwise the expander would read the SFP data as its input.
+ */
+static void test_sfp_read_reaps_expander(void)
+{
+	uint8_t *eeprom;
+
+	boot();
+	exp_regs[0] = 0xf7;
+	exp_regs[1] = 0xfe;
+	/* a bare module EEPROM on 0x50 so the blocking read finds a device */
+	eeprom = hw_i2c_dev(EXP_BUS, 0x50);
+	eeprom[0] = 0x03;
+
+	ticks += GPIO_EXP_POLL_TICKS + 1;	/* make a poll due */
+	gpio_exp_task();			/* start the read: state BUSY */
+	CHECK(gpio_exp_test(GPIO_EXP(8)), "the cache is untouched while a sample is pending");
+
+	CHECK(sfp_read_block(0, 0, 1), "the SFP read goes through");
+	CHECK(!gpio_exp_test(GPIO_EXP(8)), "it captured the pending expander sample first");
+}
+
 static void test_write_is_queued(void)
 {
 	int n;
@@ -185,6 +210,7 @@ int main(void)
 	alarm(10);	/* a busy-wait that never ends kills the test */
 	test_setup();
 	test_cached_read();
+	test_sfp_read_reaps_expander();
 	test_write_is_queued();
 	test_write_order();
 	test_level();
