@@ -35,6 +35,66 @@ __xdata uint8_t cmd_status;
 // set only for boot
 __xdata uint8_t cmd_back_compat;
 
+// Identify command
+void cmd_parser(void) __banked
+{
+#ifdef DEBUG
+	print_long(ticks);
+	print_string("Parsing command\n");
+	print_string_x(&cmd_buffer[0]);
+	write_char('<'); write_char('\n');
+	print_string("CMD-words: ");
+	print_byte(cmd_words_len); write_char(' ');
+	print_byte(cmd_words_b[0]); write_char(' ');
+	print_byte(cmd_words_b[1]); write_char(' ');
+	print_byte(cmd_words_b[2]); write_char(' ');
+	print_byte(cmd_words_b[3]); write_char(' ');
+	print_byte(cmd_words_b[4]); write_char(' ');
+	print_byte(cmd_words_b[5]); write_char(' ');
+	print_byte(cmd_words_b[6]); write_char('\n');
+#endif
+
+	if (cmd_words_len < 1)
+		return;
+
+	if (cmd_back_compat) {
+		back_compat_handlers();
+		return;
+	}
+
+	// New handlders here
+	cmd_status = CMD_ERR_INVALID_COMMAND;
+	if (cmd_compare(0, "debug")) {
+		cmd_parse_debug();
+	} else if (cmd_compare(0, "feature")) {
+		cmd_parse_feature();
+	} else if (cmd_compare(0, "lag")) {
+		cmd_parse_lag();
+	} else if (cmd_compare(0, "help")) {
+		cmd_parse_help();
+	} else if (cmd_compare(0, "port")) {
+		cmd_parse_port();
+	} else if (cmd_compare(0, "status")) {
+		port_stats_print();
+		cmd_status = CMD_OK;
+	} else if (cmd_compare(0, "stp")) {
+		cmd_parse_stp();
+	} else if (cmd_compare(0, "system")) {
+		cmd_parse_system();
+	} else if (cmd_compare(0, "vlan")) {
+		cmd_parse_vlan();
+	}
+
+	if (cmd_status != CMD_OK) {
+		if (cmd_status == CMD_ERR_INVALID_COMMAND) {
+			cmd_error("Unknown command\n");
+			return;
+		}
+	}
+	if (save_cmd && cmd_words_len && cmd_status == CMD_OK)
+		cmd_history_save();
+}
+
 // Parse command into words
 // cmd_words_len contains the number of words found.
 // cmd_words_b[] contains only start of a word offset.
@@ -54,7 +114,7 @@ void cmd_tokenize(void) __banked
 
 	while(1) {
 		c = cmd_buffer[line_ptr];
-		
+
 		if (c == NUL) {
 			// Store the word count
 			cmd_words_len = word;
@@ -82,63 +142,6 @@ void cmd_tokenize(void) __banked
 
 		line_ptr++;
 	}
-}
-// Identify command
-void cmd_parser(void) __banked
-{
-#ifdef DEBUG
-	print_long(ticks);
-	print_string("Parsing command\n");
-	print_string_x(&cmd_buffer[0]);
-	write_char('<'); write_char('\n');
-	print_string("CMD-words: ");
-	print_byte(cmd_words_len); write_char(' ');
-	print_byte(cmd_words_b[0]); write_char(' ');
-	print_byte(cmd_words_b[1]); write_char(' ');
-	print_byte(cmd_words_b[2]); write_char(' ');
-	print_byte(cmd_words_b[3]); write_char(' ');
-	print_byte(cmd_words_b[4]); write_char(' ');
-	print_byte(cmd_words_b[5]); write_char(' ');
-	print_byte(cmd_words_b[6]); write_char('\n');
-#endif
-
-	if (cmd_words_len < 1)
-		return;
-
-	cmd_status = CMD_ERR_INVALID_COMMAND;
-
-	if (cmd_compare(0, "debug")) {
-		cmd_parse_debug();
-	} else if (cmd_compare(0, "feature")) {
-		cmd_parse_feature();
-	} else if (cmd_compare(0, "lag")) {
-		cmd_parse_lag();
-	} else if (cmd_compare(0, "help")) {
-		cmd_parse_help();
-	} else if (cmd_compare(0, "port")) {
-		cmd_parse_port();
-	} else if (cmd_compare(0, "status")) {
-		port_stats_print();
-		cmd_status = CMD_OK;
-	} else if (cmd_compare(0, "stp")) {
-		cmd_parse_stp();
-	} else if (cmd_compare(0, "system")) {
-		cmd_parse_system();
-	} else if (cmd_compare(0, "vlan")) {
-		cmd_parse_vlan();
-	}
-
-	if (cmd_back_compat)
-		back_compat_handlers();
-
-	if (cmd_status != CMD_OK) {
-		if (cmd_status == CMD_ERR_INVALID_COMMAND) {
-			cmd_error("Unknown command\n");
-			return;
-		}
-	}
-	if (save_cmd && cmd_words_len && cmd_status == CMD_OK)
-		cmd_history_save();
 }
 
 #define FLASH_READ_BURST_SIZE 0x100

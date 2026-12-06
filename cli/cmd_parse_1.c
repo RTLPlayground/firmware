@@ -24,22 +24,16 @@ extern __code const uint8_t * __code const hex;
 
 __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
 __xdata char port_names[9][PORT_NAME_SIZE];
-
 __xdata uint16_t vlan_ptr;
-
 __xdata uint8_t gpio_last_value[8] = { 0 };
-
 __xdata uint8_t cmd_history[CMD_HISTORY_SIZE];
 __xdata uint16_t cmd_history_ptr;
 
-void cmd_parse_history(void)
-{
+void cmd_parse_history(void) {
 	__xdata uint16_t p = (cmd_history_ptr + 1) & CMD_HISTORY_MASK;
 	__xdata uint8_t found_begin = 0;
-//			print_string("History ptr: ");
-//			print_short(cmd_history_ptr); write_char('\n');
+
 	while (p != cmd_history_ptr) {
-//				print_short(p); write_char(' ');
 		if (!cmd_history[p] || cmd_history[p] == '\n')
 			found_begin = 1;
 		if (found_begin && cmd_history[p])
@@ -48,8 +42,7 @@ void cmd_parse_history(void)
 	}
 }
 
-void clear_command_history(void) __banked
-{
+void clear_command_history(void) __banked {
 	for (cmd_history_ptr = 0; cmd_history_ptr < CMD_HISTORY_SIZE; cmd_history_ptr++)
 		cmd_history[cmd_history_ptr] = 0;
 	cmd_history_ptr = 0;
@@ -57,8 +50,7 @@ void clear_command_history(void) __banked
 }
 
 /* Append the command line just executed to the history. The caller checks save_cmd and cmd_status. */
-void cmd_history_save(void)
-{
+void cmd_history_save(void) {
 	// Find end of the cmd-buffer, looking for the NUL-byte.
 	uint8_t i = cmd_words_b[cmd_words_len - 1];
 	do {

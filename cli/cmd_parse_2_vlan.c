@@ -17,8 +17,10 @@ void cmd_parse_vlan_NUMBER_remove(void) {
 }
 
 //vlan 2 name <name>
-//vlan 2 name <name>
 void cmd_parse_vlan_NUMBER_name(void) {
+    if (cmd_words_len > 4)
+        return;
+
     if (cmd_words_len > 3) {
         uint8_t pos = cmd_words_b[3];
         uint8_t len = 0;
