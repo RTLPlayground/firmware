@@ -215,7 +215,7 @@ void cmd_parse_port_NUMBER_speed(void) {
     if (cmd_words_len < 4)
         return;
 
-    int8_t sds = port_to_sds(port);
+    int8_t sds = port_to_sds(phy_settings.port);
     if (sds < 0 || machine.sds_settings[sds].usage != SDS_SFP) {
         set_phy_speed();
     } else {

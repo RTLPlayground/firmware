@@ -25,6 +25,7 @@ extern __xdata uint8_t sfr_data[4];
 extern __xdata uint16_t vlan_ptr;
 extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
 extern __xdata struct machine_runtime machine_detected;
+extern __xdata uint8_t cmd_status;
 
 __xdata	uint32_t l2_head;
 
