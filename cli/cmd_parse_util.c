@@ -415,5 +415,19 @@ uint8_t name_char(uint8_t c)
 	return c;
 }
 
+static inline uint8_t isnumber(uint8_t l)
+{
+	// return (l >= '0' && l <= '9');
+	l -= '0';
+	return (l <= ('9'-'0'));
+}
 
+static inline uint8_t isletter(uint8_t l)
+{
+	// return (l >= 'a' && l <= 'z') || (l >= 'A' && l <= 'Z');
 
+	// Make it lowercase
+	l |= 0x20;
+	l -= 'a';
+	return (l <= ('z'-'a'));
+}

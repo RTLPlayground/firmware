@@ -28,46 +28,24 @@
 #include <stdint.h>
 #include "uip/uip.h"
 #include "version.h"
+#include "cmd_parse_0_back_compat.h"
 
 
-void cmd_parse_bw(void);
-void cmd_parse_dns(void) __banked __reentrant;
-void cmd_parse_eee__(void);
-void cmd_parse_gw__(void);
 void cmd_history_save(void);
-void cmd_parse_hostname__(void);
-void cmd_parse_igmp__(void);
-void cmd_parse_ingress__(void);
-void cmd_parse_ip__(void);
-void cmd_parse_lacp__(void);
-void cmd_parse_lag__(void);
-void cmd_parse_laghash__(void);
-void cmd_parse_mac__(void);
-void cmd_parse_mtu__(void);
-void cmd_parse_netmask__(void);
-void cmd_parse_passwd__(void);
 void cmd_parse_phyget(void);
 void cmd_parse_physet(void);
-void cmd_parse_port__(void);
-void cmd_parse_pvid__(void);
 void cmd_parse_regget(void);
 void cmd_parse_regset(void);
-void cmd_parse_reset(void);
 void cmd_parse_rnd(void);
 void cmd_parse_sdsget(void);
 void cmd_parse_sds(void);
 void cmd_parse_sdsset(void);
-void cmd_parse_session__(void);
-void cmd_parse_sfp(void);
 void cmd_parse_storm(void);
 void cmd_parse_syslog(void);
-void cmd_parse_vlan__(void);
 
 void clear_command_history(void) __banked;
 void print_sw_version(void) __banked;
 
-
-/* New Handlers */
 
 void cmd_parse_debug(void);
 void cmd_parse_feature(void);

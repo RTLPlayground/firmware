@@ -89,7 +89,7 @@ void back_compat_handlers(void) {
 	// OLD HANDLERS HERE:
 	if (cmd_words_len >= 1) {
 		if (cmd_compare(0, "sfp")) {
-			cmd_parse_sfp();
+			cmd_parse_sfp__();
 		} else if (cmd_compare(0, "port")) {
 			cmd_parse_port__();
 		} else if (cmd_compare(0, "mtu")) {
