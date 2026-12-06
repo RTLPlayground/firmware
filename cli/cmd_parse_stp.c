@@ -13,7 +13,7 @@ __xdata uint8_t  stp_cli_val;
 void cmd_parse_stp__(void) __banked __reentrant
 {
 	uint8_t port;
-
+	cmd_status = CMD_OK;
 	if (cmd_compare(1, "on")) {
 		print_string("STP enabled\n");
 		stp_enabled = 1;
@@ -42,7 +42,7 @@ void cmd_parse_stp__(void) __banked __reentrant
 			goto err;
 		stp_lag_map();
 		if (cmd_compare(1, "lag")) {
-			if (!atoi_byte(cmd_words_b[2]) || !atoi_results_u8 || atoi_results_u8 > STP_LAG_COUNT)
+			if (!atoi_byte_word(cmd_words_b[2]) || !atoi_results_u8 || atoi_results_u8 > STP_LAG_COUNT)
 				goto err;
 			port = STP_LAG_BASE - 1 + atoi_results_u8;
 		} else {
@@ -112,8 +112,8 @@ void cmd_parse_stp__(void) __banked __reentrant
 				stp_pp2p[port] = 2;
 			else
 				goto err;
-		} else if (cmd_compare(3, "prio")) {
-			if (!atoi_byte(cmd_words_b[4]))
+		} else if (cmd_compare(3, "prio") || cmd_compare(3,"priority")) {
+			if (!atoi_byte_word(cmd_words_b[4]))
 				goto err;
 			if (atoi_results_u8 > 240 || (atoi_results_u8 & 0x0f))
 				goto err;
