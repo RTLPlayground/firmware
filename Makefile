@@ -265,8 +265,13 @@ SRCS += \
 # Keep board definitions and files that use the generated HTML with each image.
 MACHINE_SRCS = $(MACHINE_SRC) $(MACHINE_INIT_SRC) html_data.c httpd/httpd.c httpd/page_impl.c
 OBJECT_DIR = $(BUILDDIR)
+FIRMWARE_CC = $(CC)
 ifeq ($(SHARE_CHIPSET_OBJECTS),1)
 OBJECT_DIR = output/.firmware-all/$(MACHINE_CHIPSET)
+ifneq ($(SDCC),)
+FIRMWARE_CC = $(CCACHE) $(CC)
+FIRMWARE_LINK_FLAGS = --no-linker-listing
+endif
 endif
 OBJS = $(foreach src,$(SRCS),$(if $(filter $(MACHINE_SRCS),$(src)),$(BUILDDIR),$(OBJECT_DIR))/$(src:.c=.rel))
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
@@ -339,7 +344,7 @@ CCFLAGS_STAMP := $(BUILDDIR)/.ccflags
 FORCE:
 
 $(CCFLAGS_STAMP): FORCE | create_build_dir
-	@echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' > $@
+	@echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS) $(FIRMWARE_LINK_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS) $(FIRMWARE_LINK_FLAGS)' > $@
 
 # The same for $(CONFIG): its path is stamped so switching to a config file
 # older than the image still rebuilds it, while $(CONFIG) itself as a normal
@@ -348,7 +353,7 @@ $(CONFIG_STAMP): FORCE | create_build_dir
 	@echo '$(CONFIG)' | cmp -s - $@ 2>/dev/null || echo '$(CONFIG)' > $@
 
 $(BUILDDIR)/%.rel: %.c $(CCFLAGS_STAMP) | create_build_dir html_data.h
-	$(CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
+	$(FIRMWARE_CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
 
 ifeq ($(SHARE_CHIPSET_OBJECTS),1)
 CHIPSET_CCFLAGS_STAMP = $(OBJECT_DIR)/.ccflags
@@ -358,7 +363,7 @@ $(CHIPSET_CCFLAGS_STAMP): FORCE
 
 $(filter $(OBJECT_DIR)/%,$(OBJS)): $(OBJECT_DIR)/%.rel: %.c $(CHIPSET_CCFLAGS_STAMP) | create_build_dir html_data.h
 	@mkdir -p "$(@D)"
-	$(CC) -MMD $(CC_FLAGS) $(CHIPSET_CC_FLAGS) -o $@ -c $<
+	$(FIRMWARE_CC) -MMD $(CC_FLAGS) $(CHIPSET_CC_FLAGS) -o $@ -c $<
 
 $(OBJS) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel: $(CC_PATH)
 endif
@@ -375,7 +380,7 @@ $(BUILDDIR)/%.rel: %.asm $(CCFLAGS_STAMP) | create_build_dir
 
 # Keep the reset vector first in HOME and append the machine descriptor last.
 $(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACHINE_OBJ),$(OBJS)) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel $(MACHINE_OBJ)
-	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-r -o $@ $^
+	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(FIRMWARE_LINK_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-r -o $@ $^
 
 $(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
 	objcopy --input-target=ihex -O binary $< $@
