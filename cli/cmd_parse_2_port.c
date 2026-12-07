@@ -75,7 +75,10 @@ void cmd_parse_port_NUMBER(void) {
     }
 }
 
+// port 1 show
 void cmd_parse_port_NUMBER_show(void) {
+    cmd_expect_words(3);
+
     print_string("Name: ");
     print_string_x(port_names[phy_settings.port]);
     if (port_to_sds_usage(phy_settings.port) != SDS_SFP) {
@@ -119,8 +122,7 @@ void cmd_parse_port_NUMBER_show(void) {
 
 // port 1 name hello
 void cmd_parse_port_NUMBER_name(void) {
-    if (cmd_words_len < 3)
-        return;
+    cmd_at_least_words(3);
 
     uint8_t i = 0;
     if (cmd_words_len > 3) {
@@ -137,9 +139,9 @@ void cmd_parse_port_NUMBER_name(void) {
     cmd_status = CMD_OK;
 }
 
+// port 1 cabletest [run|show]
 void cmd_parse_port_NUMBER_cabletest(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     if (cmd_compare(3, "run")) {
         cmd_parse_port_NUMBER_cabletest_run();
@@ -172,25 +174,32 @@ void set_phy_speed(void) {
         else if (cmd_words_len == 5 && cmd_compare(4, "full"))
             phy_settings.duplex = PHY_DUPLEX_FULL;
         else return;
-    } else if (cmd_compare(3, "10g")) {
-        phy_settings.speed = PHY_SPEED_10G;
-    } else if (cmd_compare(3, "5g")) {
-        phy_settings.speed = PHY_SPEED_5G;
-    } else if (cmd_compare(3, "2g5")) {
-        phy_settings.speed = PHY_SPEED_2G5;
-    } else if (cmd_compare(3, "1g")) {
-        phy_settings.speed = PHY_SPEED_1G;
-    } else if (cmd_compare(3, "auto")) {
-        phy_settings.speed = PHY_SPEED_AUTO;
     } else {
-        return;
+        cmd_expect_words(4);
+
+        if (cmd_compare(3, "10g")) {
+            phy_settings.speed = PHY_SPEED_10G;
+        } else if (cmd_compare(3, "5g")) {
+            phy_settings.speed = PHY_SPEED_5G;
+        } else if (cmd_compare(3, "2g5")) {
+            phy_settings.speed = PHY_SPEED_2G5;
+        } else if (cmd_compare(3, "1g")) {
+            phy_settings.speed = PHY_SPEED_1G;
+        } else if (cmd_compare(3, "auto")) {
+            phy_settings.speed = PHY_SPEED_AUTO;
+        } else {
+            return;
+        }
     }
+
+
 
     phy_set_speed();
     cmd_status = CMD_OK;
 }
 
 void set_sfp_speed(int8_t slot) {
+    cmd_expect_words(4);
     if (cmd_compare(3, "10g")) {
         sfp_speed[slot] = SFP_SPEED_10G;
     } else if (cmd_compare(3, "2g5")) {
@@ -212,8 +221,7 @@ void set_sfp_speed(int8_t slot) {
 
 //port 1 speed <x> <duplex>
 void cmd_parse_port_NUMBER_speed(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words_range(4,5);
 
     int8_t sds = port_to_sds(phy_settings.port);
     if (sds < 0 || machine.sds_settings[sds].usage != SDS_SFP) {
@@ -221,11 +229,11 @@ void cmd_parse_port_NUMBER_speed(void) {
     } else {
         set_sfp_speed(sds);
     }
-    cmd_status = CMD_OK;
 }
 
 //port 1 down
 void cmd_parse_port_NUMBER_down(void) {
+    cmd_expect_words(3);
     phy_settings.speed = PHY_OFF;
     phy_set_speed();
     cmd_status = CMD_OK;
@@ -233,6 +241,7 @@ void cmd_parse_port_NUMBER_down(void) {
 
 //port 1 up
 void cmd_parse_port_NUMBER_up(void) {
+    cmd_expect_words(3);
     phy_settings.speed = PHY_SPEED_AUTO;
     phy_set_speed();
     cmd_status = CMD_OK;
@@ -240,8 +249,7 @@ void cmd_parse_port_NUMBER_up(void) {
 
 //port 1 mtu 1500
 void cmd_parse_port_NUMBER_mtu(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     if (atoi_short_word(cmd_words_b[3]) == 0 || atoi_results_short < 64 || atoi_results_short > 0x3fff)
         return;
@@ -256,8 +264,8 @@ void cmd_parse_port_NUMBER_mtu(void) {
 
 //port 1 lldp [permit|block]
 void cmd_parse_port_NUMBER_lldp(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
+
     if (cmd_compare(3, "block")) {
         if (lldp_enabled)
             lldp_shutdown((uint16_t)1 << phy_settings.port);
@@ -271,63 +279,51 @@ void cmd_parse_port_NUMBER_lldp(void) {
 
 //port 1 stp [on|off|mcheck]
 void cmd_parse_port_NUMBER_stp(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     parse_and_set_stp_state(phy_settings.port);
 }
 
 // port 1 stp-edge [on|auto|off]
 void cmd_parse_port_NUMBER_stp_edge(void) {
-    if (cmd_words_len < 4)
-        return;
-
+    cmd_expect_words(4);
     parse_and_set_stp_edge(phy_settings.port);
 }
 
 // port 1 stp-cost [auto|1234]
 void cmd_parse_port_NUMBER_stp_cost(void) {
-    if (cmd_words_len < 4)
-        return;
-
+    cmd_expect_words(4);
     parse_and_set_stp_port_cost(phy_settings.port);
 }
 
 // port 1 stp-p2p [on|auto|off]
 void cmd_parse_port_NUMBER_stp_p2p(void) {
-    if (cmd_words_len < 4)
-        return;
-
+    cmd_expect_words(4);
     parse_and_set_stp_p2p(phy_settings.port);
 }
 
 // port 1 stp-priority 1234
 void cmd_parse_port_NUMBER_stp_priority(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_priority(phy_settings.port);
 }
 
 // port 1 stp-guard [bpdu|root|none]
 void cmd_parse_port_NUMBER_stp_guard(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_guard(phy_settings.port);
 }
 
 // port 1 stp-filter [on|off]
 void cmd_parse_port_NUMBER_stp_filter(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_filter(phy_settings.port);
 }
 
 // port 1 pvid 4
 // this permits setting to pvid 0 to drop all untagged
 void cmd_parse_port_NUMBER_pvid(void) {
-    if (cmd_words_len < 4)
-        return;
-
+    cmd_expect_words(4);
     if (atoi_short_word(cmd_words_b[3]) == 0 || atoi_results_short > 4094)
         return;
 
@@ -337,8 +333,7 @@ void cmd_parse_port_NUMBER_pvid(void) {
 
 // port 1 untagged 3
 void cmd_parse_port_NUMBER_untagged(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
@@ -352,8 +347,7 @@ void cmd_parse_port_NUMBER_untagged(void) {
 
 // port 1 remove-tagged 4
 void cmd_parse_port_NUMBER_tagged(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
@@ -367,8 +361,7 @@ void cmd_parse_port_NUMBER_tagged(void) {
 
 // port 1 untagged 3
 void cmd_parse_port_NUMBER_remove_untagged(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
@@ -382,8 +375,7 @@ void cmd_parse_port_NUMBER_remove_untagged(void) {
 
 // port 1 remove-tagged 4
 void cmd_parse_port_NUMBER_remove_tagged(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     if (atoi_short_word(cmd_words_b[3]) == 0)
         return;
@@ -397,8 +389,7 @@ void cmd_parse_port_NUMBER_remove_tagged(void) {
 
 // port 9 isolation limit-to
 void cmd_parse_port_NUMBER_isolation(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_at_least_words(4);
 
     if (cmd_compare(3, "show")) {
         cmd_parse_port_NUMBER_isolation_show();
@@ -409,7 +400,9 @@ void cmd_parse_port_NUMBER_isolation(void) {
     }
 }
 
+// port 1 isolation show
 void cmd_parse_port_NUMBER_isolation_show(void) {
+    cmd_expect_words(4);
     print_string("\nIsolation: ");
     uint16_t members = port_isolation_get(phy_settings.port);
     for (uint8_t i = 0; i < 10; i++) {
@@ -423,6 +416,7 @@ void cmd_parse_port_NUMBER_isolation_show(void) {
 }
 // port 1 isolation off
 void cmd_parse_port_NUMBER_isolation_off(void) {
+    cmd_expect_words(4);
     uint16_t members = 0;
     for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++)
         members |= ((uint16_t)1) << i;
@@ -433,8 +427,7 @@ void cmd_parse_port_NUMBER_isolation_off(void) {
 
 // port 1 isolation limit-to 2 3 4
 void cmd_parse_port_NUMBER_isolation_limit_to(void) {
-    if (cmd_words_len < 5)
-        return;
+    cmd_at_least_words(5);
 
     uint16_t members = 0;
     uint8_t w = 4;
@@ -451,8 +444,7 @@ void cmd_parse_port_NUMBER_isolation_limit_to(void) {
 // port x mirror-from [none|show]
 // port x mirror-from ports 2 3 4 5]
 void cmd_parse_port_NUMBER_mirror_from(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_at_least_words(4);
 
     if (cmd_compare(3, "show")) {
         cmd_parse_port_NUMBER_mirror_from_show();
@@ -465,12 +457,14 @@ void cmd_parse_port_NUMBER_mirror_from(void) {
 
 // port 1 mirror-from none
 void cmd_parse_port_NUMBER_mirror_from_none(void) {
+    cmd_expect_words(4);
     port_mirror_del();
     cmd_status = CMD_OK;
 }
 
 // port 1 mirror-from show
 void cmd_parse_port_NUMBER_mirror_from_show(void) {
+    cmd_expect_words(4);
     reg_read_m(RTL837x_MIRROR_CTRL);
     uint8_t mPort = sfr_data[3];
     if (mPort & 1) {
@@ -495,8 +489,7 @@ void cmd_parse_port_NUMBER_mirror_from_show(void) {
 
 // port x mirror-from ports 3 4 5
 void cmd_parse_port_NUMBER_mirror_from_ports(void) {
-    if (cmd_words_len < 5)
-        return;
+    cmd_at_least_words(5);
 
     uint8_t w = 4;
     __xdata uint16_t rx_pmask = 0;
@@ -527,12 +520,13 @@ void cmd_parse_port_NUMBER_mirror_from_ports(void) {
 
 // port 1 eee [show|disable|speed]
 void cmd_parse_port_NUMBER_eee(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_at_least_words(4);
 
     if (cmd_compare(3, "show")) {
+        cmd_expect_words(4);
         port_eee_status(phy_settings.port);
     } else if (cmd_compare(3, "disable")) {
+        cmd_expect_words(4);
         port_eee_disable(phy_settings.port);
     } else if (cmd_compare(3, "speed")) {
         cmd_parse_port_NUMBER_eee_speed();
@@ -540,8 +534,7 @@ void cmd_parse_port_NUMBER_eee(void) {
 }
 
 void cmd_parse_port_NUMBER_eee_speed(void) {
-    if (cmd_words_len < 5)
-        return;
+    cmd_expect_words(5);
 
     __xdata uint8_t speed;
 
@@ -574,8 +567,7 @@ void cmd_parse_port_NUMBER_eee_speed(void) {
 
 // port 1 bw [in|out|show]
 void cmd_parse_port_NUMBER_bw(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_at_least_words(4);
 
     if (cmd_compare(3, "in")) {
         cmd_parse_port_NUMBER_bw_in();
@@ -585,8 +577,6 @@ void cmd_parse_port_NUMBER_bw(void) {
 }
 
 uint8_t cmd_parse_port_NUMBER_bw_in_fc_HEX(__xdata uint32_t *bw) {
-
-
     uint8_t hex_size = atoi_hex(cmd_words_b[5]);
     if (hex_size == 0 || hex_size > 4)
         return 0;
@@ -607,8 +597,7 @@ uint8_t cmd_parse_port_NUMBER_bw_in_fc_HEX(__xdata uint32_t *bw) {
 
 // port 1 bw in fc ffff
 void cmd_parse_port_NUMBER_bw_in_drop(void) {
-    if (cmd_words_len < 6)
-        return;
+    cmd_expect_words(6);
 
     __xdata uint32_t bw = 0;
 
@@ -622,8 +611,7 @@ void cmd_parse_port_NUMBER_bw_in_drop(void) {
 
 // port 1 bw in fc ffff
 void cmd_parse_port_NUMBER_bw_in_fc(void) {
-    if (cmd_words_len < 6)
-        return;
+    cmd_expect_words(6);
 
     __xdata uint32_t bw = 0;
 
@@ -637,10 +625,10 @@ void cmd_parse_port_NUMBER_bw_in_fc(void) {
 
 // port 1 bw in [drop|fc|off] <hex>
 void cmd_parse_port_NUMBER_bw_in(void) {
-    if (cmd_words_len < 5)
-        return;
+    cmd_at_least_words(5);
 
     if (cmd_compare(4, "off")) {
+        cmd_expect_words(5);
         bandwidth_ingress_disable(phy_settings.port);
         cmd_status = CMD_OK;
     } else if (cmd_compare(4, "fc")) {
@@ -652,10 +640,10 @@ void cmd_parse_port_NUMBER_bw_in(void) {
 
 //port 1 bw out [off|limit] <hex>
 void cmd_parse_port_NUMBER_bw_out(void) {
-    if (cmd_words_len < 5)
-        return;
+    cmd_at_least_words(5);
 
     if (cmd_compare(4, "off")) {
+        cmd_expect_words(5);
         bandwidth_egress_disable(phy_settings.port);
         cmd_status = CMD_OK;
     } else if (cmd_compare(4, "limit")) {
@@ -665,8 +653,7 @@ void cmd_parse_port_NUMBER_bw_out(void) {
 
 // port 1 bw out limit ffff
 void cmd_parse_port_NUMBER_bw_out_limit(void) {
-    if (cmd_words_len < 6)
-        return;
+    cmd_expect_words(6);
 
     __xdata uint32_t bw = 0;
     uint8_t hex_size = atoi_hex(cmd_words_b[5]);
@@ -688,8 +675,7 @@ void cmd_parse_port_NUMBER_bw_out_limit(void) {
 
 // port 1 bw-storm [bcast|mcast|ucast|umcast] <val> [pps|kbps]
 void cmd_parse_port_NUMBER_storm(void) {
-    if (cmd_words_len < 6)
-        return;
+    cmd_expect_words(6);
 
     uint8_t type = 0, d;
     __xdata uint32_t rate;
@@ -724,8 +710,7 @@ void cmd_parse_port_NUMBER_storm(void) {
 
 // port 1 ingress-filter x
 void cmd_parse_port_NUMBER_ingress_filter(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     __xdata vlan_ingress_mode_t mode = VLAN_INVALID;
 

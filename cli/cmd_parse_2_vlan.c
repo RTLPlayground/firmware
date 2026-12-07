@@ -9,8 +9,7 @@ extern __code const uint8_t * __code const hex;
 
 // vlan 2 remove
 void cmd_parse_vlan_NUMBER_remove(void) {
-    if (cmd_words_len < 3)
-        return;
+    cmd_expect_words(3);
 
     vlan_delete(vlan_settings.vlan);
     cmd_status = CMD_OK;
@@ -18,8 +17,7 @@ void cmd_parse_vlan_NUMBER_remove(void) {
 
 //vlan 2 name <name>
 void cmd_parse_vlan_NUMBER_name(void) {
-    if (cmd_words_len > 4)
-        return;
+    cmd_expect_words_range(3,4);
 
     if (cmd_words_len > 3) {
         uint8_t pos = cmd_words_b[3];
@@ -58,18 +56,20 @@ void cmd_parse_vlan_NUMBER_name(void) {
 // vlan 2 remove
 // vlan 2 create
 void cmd_parse_vlan_NUMBER(void) {
-    if (cmd_words_len < 3)
-        return;
+    cmd_at_least_words(3);
 
     if (cmd_compare(2, "show")) {
+        cmd_expect_words(3);
+
+        //ROBTODO make this better output.
         vlan_dump();
-        //ROBTODO make this better.
         cmd_status = CMD_OK;
     } else if (cmd_compare(2, "name")) {
         cmd_parse_vlan_NUMBER_name();
     } else if (cmd_compare(2, "remove")) {
         cmd_parse_vlan_NUMBER_remove();
     } else if (cmd_compare(2, "create")) {
+        cmd_expect_words(3);
         vlan_create();
         cmd_status = CMD_OK;
     }

@@ -5,8 +5,7 @@
 
 // debug dns lookup blah.com
 void cmd_parse_debug_dns(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
 
     if (cmd_compare(2, "lookup")) {
         __xdata uint8_t *s;
@@ -36,13 +35,13 @@ void cmd_parse_debug_dns(void) {
 }
 
 void cmd_parse_debug_leds(void) {
+    cmd_expect_words(2);
     leds_dump();
     cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_flash(void) {
-    if (cmd_words_len < 3)
-        return;
+    cmd_expect_words(3);
     if (cmd_compare(2, "s")) {
         print_string("\nSECURITY REGISTERS\n");
         // The following will only show something else than 0xff if it was programmed for a managed switch
@@ -71,6 +70,7 @@ void cmd_parse_debug_flash(void) {
 }
 
 void cmd_parse_debug_gpio(void) {
+    cmd_expect_words(2);
     for (uint8_t idx = 0; idx < 2; idx++) {
         reg_read(RTL837X_REG_GPIO_00_31_INPUT + (idx * 4));
         print_string("GPIO ");
@@ -98,11 +98,9 @@ void cmd_parse_debug_gpio(void) {
 }
 
 void cmd_parse_debug_phyget(void) {
+    cmd_expect_words(5);
     __xdata uint8_t phy_id, dev_id, hex_size;
     __xdata uint16_t reg;
-
-    if (cmd_words_len != 5)
-        return;
 
     if (!atoi_byte_word(cmd_words_b[2]))
         return;
@@ -138,11 +136,9 @@ void cmd_parse_debug_phyget(void) {
 }
 
 void cmd_parse_debug_physet(void) {
+    cmd_expect_words(6);
     __xdata uint8_t phy_id, dev_id, hex_size;
     __xdata uint16_t reg, val;
-
-    if (cmd_words_len != 6)
-        return;
 
     if (!atoi_byte_word(cmd_words_b[2]))
         return;
@@ -190,8 +186,7 @@ void cmd_parse_debug_physet(void) {
 }
 
 void cmd_parse_debug_regget(void) {
-    if (cmd_words_len != 3)
-        return;
+    cmd_expect_words(3);
 
     uint8_t hex_size = atoi_hex(cmd_words_b[2]);
 
@@ -215,8 +210,7 @@ void cmd_parse_debug_regget(void) {
 }
 
 void cmd_parse_debug_regset(void) {
-    if (cmd_words_len != 4)
-        return;
+    cmd_expect_words(4);
 
     uint8_t hex_size = atoi_hex(cmd_words_b[2]);
     if (hex_size == 0 || hex_size > 2)
@@ -253,6 +247,7 @@ void cmd_parse_debug_regset(void) {
 }
 
 void cmd_parse_debug_rnd(void) {
+    cmd_expect_words(2);
     // In order to get a new random numner, this bit has to be set each time!
     reg_bit_set(RTL837X_RLDP_RLPP, RLDP_RND_EN);
     reg_read_m(RTL837X_RAND_NUM1);
@@ -268,16 +263,16 @@ void cmd_parse_debug_rnd(void) {
 }
 
 void cmd_parse_debug_sds(void) {
+    cmd_expect_words(2);
     print_reg(RTL837X_REG_SDS_MODES);
     write_char('\n');
     cmd_status = CMD_OK;
 }
 
 void cmd_parse_debug_sdsget(void) {
-    __xdata uint8_t sds_id, page, reg, hex_size;
+    cmd_expect_words(5);
 
-	if (cmd_words_len != 5)
-		return;
+    __xdata uint8_t sds_id, page, reg, hex_size;
 
 	if (!atoi_byte_word(cmd_words_b[2]))
 		return;
@@ -309,11 +304,10 @@ void cmd_parse_debug_sdsget(void) {
 }
 
 void cmd_parse_debug_sdsset(void) {
+    cmd_expect_words(6);
+
     __xdata uint8_t sds_id, page, reg, hex_size;
     __xdata uint16_t val;
-
-    if (cmd_words_len != 6)
-        return;
 
     if (!atoi_byte_word(cmd_words_b[2]))
         return;

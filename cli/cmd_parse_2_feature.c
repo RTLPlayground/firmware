@@ -7,8 +7,7 @@ extern __xdata bool stp_enabled;
 extern __xdata bool lldp_enabled;
 
 void cmd_parse_feature_lldp(void) {
-    if (cmd_words_len < 3)
-        return;
+    cmd_expect_words(3);
 
     if (cmd_compare(2, "on")) {
         lldp_enabled = 1;
@@ -30,8 +29,7 @@ void cmd_parse_feature_lldp(void) {
     }
 }
 void cmd_parse_feature_igmp(void) {
-    if (cmd_words_len < 3)
-        return;
+    cmd_expect_words(3);
 
     if (cmd_compare(2, "on")) {
         igmp_enable();
@@ -46,8 +44,7 @@ void cmd_parse_feature_igmp(void) {
 }
 
 void cmd_parse_feature_stp(void) {
-    if (cmd_words_len < 3)
-        return;
+    cmd_expect_words(3);
 
     if (cmd_compare(2, "on")) {
         stp_enabled = 1;

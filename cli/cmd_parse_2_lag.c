@@ -3,30 +3,6 @@
 #pragma codeseg BANK2
 #pragma constseg BANK2
 
-void cmd_parse_lag_NUMBER_show(void) {
-    __xdata uint16_t members = 0;
-    uint8_t lagnum = atoi_results_u8 - 1;
-    print_string("LAG status:\n");
-    members = port_lag_members_get(lagnum);
-    if (!members) {
-        print_string(" disabled\n");
-    } else {
-        print_string(" member ports: ");
-        for (uint8_t j = 0; j < 10; j++) {  //ROB TODO make this machine dependent
-            if (members & 1) {
-                print_phys_port(j);
-                write_char(' ');
-            }
-            members >>= 1;
-        }
-        print_string(" (hash: 0x");
-        reg_read_m(RTL837X_TRK_HASH_CTRL_BASE + (lagnum << 2));
-        print_byte(sfr_data[3]);
-        print_string(")\n");
-    }
-    cmd_status = CMD_OK;
-}
-
 void cmd_parse_lag_NUMBER(void) {
 
     if (cmd_compare(2, "show")) {
@@ -56,11 +32,37 @@ void cmd_parse_lag_NUMBER(void) {
     }
 }
 
+// lag 1 show
+void cmd_parse_lag_NUMBER_show(void) {
+    cmd_expect_words(3);
+
+    __xdata uint16_t members = 0;
+    uint8_t lagnum = atoi_results_u8 - 1;
+    print_string("LAG status:\n");
+    members = port_lag_members_get(lagnum);
+    if (!members) {
+        print_string(" disabled\n");
+    } else {
+        print_string(" member ports: ");
+        for (uint8_t j = 0; j < 10; j++) {  //ROB TODO make this machine dependent
+            if (members & 1) {
+                print_phys_port(j);
+                write_char(' ');
+            }
+            members >>= 1;
+        }
+        print_string(" (hash: 0x");
+        reg_read_m(RTL837X_TRK_HASH_CTRL_BASE + (lagnum << 2));
+        print_byte(sfr_data[3]);
+        print_string(")\n");
+    }
+    cmd_status = CMD_OK;
+}
+
 // lag 1 static 1 2 4
 // lag 1 lacp 1 2
 void cmd_parse_lag_NUMBER_ports(uint8_t useLACP) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_at_least_words(4);
 
     __xdata uint16_t members = 0;
     uint8_t lagnum = atoi_results_u8 - 1;
@@ -83,8 +85,7 @@ void cmd_parse_lag_NUMBER_ports(uint8_t useLACP) {
 
 // lag 1 hash spa
 void cmd_parse_lag_NUMBER_laghash(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_at_least_words(4);
 
     uint8_t lagnum = atoi_results_u8 - 1;
 
@@ -115,48 +116,43 @@ void cmd_parse_lag_NUMBER_laghash(void) {
 }
 
 void cmd_parse_lag_NUMBER_stp(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_state(STP_LAG_BASE - 1 + atoi_results_u8);
 }
 
 void cmd_parse_lag_NUMBER_stp_edge(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_edge(STP_LAG_BASE - 1 + atoi_results_u8);
 }
 
 void cmd_parse_lag_NUMBER_stp_cost(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_port_cost(STP_LAG_BASE - 1 + atoi_results_u8);
 }
 
 void cmd_parse_lag_NUMBER_stp_p2p(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_p2p(STP_LAG_BASE - 1 + atoi_results_u8);
 }
 
 void cmd_parse_lag_NUMBER_stp_priority(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_priority(STP_LAG_BASE - 1 + atoi_results_u8);
 }
 
 void cmd_parse_lag_NUMBER_stp_guard(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_guard(STP_LAG_BASE - 1 + atoi_results_u8);
 }
 
 void cmd_parse_lag_NUMBER_stp_filter(void) {
-    if (cmd_words_len < 4)
-        return;
+    cmd_expect_words(4);
     parse_and_set_stp_filter(STP_LAG_BASE - 1 + atoi_results_u8);
 }
 
+// lag 1 remove
 void cmd_parse_lag_NUMBER_remove(void) {
+    cmd_expect_words(3);
     uint8_t lagnum = atoi_results_u8 - 1;
 
     lacp_lag_set(lagnum, 0);

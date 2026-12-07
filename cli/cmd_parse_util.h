@@ -62,4 +62,16 @@ void cmd_error(__code const char *msg);
 /* Maps characters that are not safe in a name (control characters, quotes, backslash) to '.' */
 uint8_t name_char(uint8_t c);
 
+// cmd must be exactly n words, reject any extra
+#define cmd_expect_words(n) \
+	do { if (cmd_words_len != (n)) return; } while (0)
+
+// cmd must be between min and max words (inclusive)
+#define cmd_expect_words_range(min, max) \
+	do { if ((uint8_t)(cmd_words_len - (min)) > (uint8_t)((max) - (min))) return; } while (0)
+
+// cmd must have at least n words
+#define cmd_at_least_words(n) \
+	do { if (cmd_words_len < (n)) return; } while (0)
+
 #endif

@@ -30,6 +30,7 @@ __xdata uint8_t cmd_history[CMD_HISTORY_SIZE];
 __xdata uint16_t cmd_history_ptr;
 
 void cmd_parse_history(void) {
+	cmd_expect_words(1);
 	__xdata uint16_t p = (cmd_history_ptr + 1) & CMD_HISTORY_MASK;
 	__xdata uint8_t found_begin = 0;
 
@@ -176,10 +177,19 @@ void cmd_parse_lag(void) {
 
 	cmd_parse_lag_NUMBER();
 }
+
 void cmd_parse_help(void) {
 	print_string("Sorry, there is no help at the moment.\n");
 	cmd_status = CMD_OK;
 }
+
+void cmd_parse_status(void) {
+	cmd_expect_words(1);
+	port_stats_print();
+	print_temps();
+	cmd_status = CMD_OK;
+}
+
 void cmd_parse_port(void) {
 	if (cmd_words_len < 2)
 		return;
@@ -196,8 +206,7 @@ void cmd_parse_stp(void) {
 }
 
 void cmd_parse_system(void) {
-	if (cmd_words_len < 2)
-		return;
+	cmd_at_least_words(2);
 
 	if (cmd_compare(1, "dns")) {
 		cmd_parse_system_dns();
@@ -226,14 +235,14 @@ void cmd_parse_system(void) {
 	} else if (cmd_compare(1, "syslog")) {
 		cmd_parse_system_syslog();
 	} else if (cmd_compare(1, "version")) {
+		cmd_expect_words(2);
 		print_sw_version();
 	}
 }
 
 // vlan 1 <xxxx>
 void cmd_parse_vlan(void) {
-	if (cmd_words_len < 2)
-		return;
+	cmd_at_least_words(2);
 
 	vlan_settings.vlan = 0;
 	vlan_settings.members = 0;

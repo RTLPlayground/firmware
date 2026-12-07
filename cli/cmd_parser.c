@@ -62,7 +62,7 @@ void cmd_parser(void) __banked
 		return;
 	}
 
-	// New handlders here
+	// New handlers here
 	cmd_status = CMD_ERR_INVALID_COMMAND;
 	if (cmd_compare(0, "debug")) {
 		cmd_parse_debug();
@@ -75,9 +75,7 @@ void cmd_parser(void) __banked
 	} else if (cmd_compare(0, "port")) {
 		cmd_parse_port();
 	} else if (cmd_compare(0, "status")) {
-		port_stats_print();
-		print_temps();
-		cmd_status = CMD_OK;
+		cmd_parse_status();
 	} else if (cmd_compare(0, "stp")) {
 		cmd_parse_stp();
 	} else if (cmd_compare(0, "system")) {
