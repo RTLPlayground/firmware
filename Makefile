@@ -34,6 +34,7 @@ SDCC_BANNER = system
 endif
 # Keep default constants in the fixed HOME code area.
 CC_FLAGS = -mmcs51 -I. -Imachine -Ihttpd -Iuip
+CHIPSET_CC_FLAGS =
 MACHINE_CC_FLAGS =
 ASM ?= sdas8051
 AFLAGS= -plosgff
@@ -89,7 +90,8 @@ ifneq ($(wildcard $(MACHINE_SRC)),)
 ifeq ($(strip $(MACHINE_CHIPSET)),)
 $(error MACHINE_CHIPSET is missing from $(MACHINE_SRC))
 endif
-	MACHINE_CC_FLAGS += -DMACHINE_CHIPSET=$(MACHINE_CHIPSET)
+	CHIPSET_CC_FLAGS = -DMACHINE_CHIPSET=$(MACHINE_CHIPSET)
+	MACHINE_CC_FLAGS += $(CHIPSET_CC_FLAGS)
 ifeq ($(strip $(FRIENDLY_NAME)),)
 $(error friendly_name is missing from $(MACHINE_DESCRIPTOR))
 endif
@@ -259,10 +261,16 @@ SRCS += \
 	uip/uip-neighbor.c \
 	uip/uip-split.c
 
-OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
+# Keep board definitions and files that use the generated HTML with each image.
+MACHINE_SRCS = $(MACHINE_SRC) $(MACHINE_INIT_SRC) html_data.c httpd/httpd.c httpd/page_impl.c
+OBJECT_DIR = $(BUILDDIR)
+ifeq ($(SHARE_CHIPSET_OBJECTS),1)
+OBJECT_DIR = output/.firmware-all/$(MACHINE_CHIPSET)
+endif
+OBJS = $(foreach src,$(SRCS),$(if $(filter $(MACHINE_SRCS),$(src)),$(BUILDDIR),$(OBJECT_DIR))/$(src:.c=.rel))
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
-STARTUP_OBJ = $(BUILDDIR)/rtlplayground.rel
-DEPS := ${SRCS:%.c=$(BUILDDIR)/%.d}
+STARTUP_OBJ = $(OBJECT_DIR)/rtlplayground.rel
+DEPS = $(OBJS:.rel=.d)
 HTML := $(shell find html -name '*.html' -or -name '*.svg' -or -name '*.css' -or -name '*.ico')
 
 # Minified copy of the web UI sources, used as the fileadder input.
@@ -330,7 +338,7 @@ CCFLAGS_STAMP := $(BUILDDIR)/.ccflags
 FORCE:
 
 $(CCFLAGS_STAMP): FORCE | create_build_dir
-	@echo '$(CC_FLAGS) $(MACHINE_CC_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_FLAGS) $(MACHINE_CC_FLAGS)' > $@
+	@echo '$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' > $@
 
 # The same for $(CONFIG): its path is stamped so switching to a config file
 # older than the image still rebuilds it, while $(CONFIG) itself as a normal
@@ -341,7 +349,20 @@ $(CONFIG_STAMP): FORCE | create_build_dir
 $(BUILDDIR)/%.rel: %.c $(CCFLAGS_STAMP) | create_build_dir html_data.h
 	$(CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
 
-$(BUILDDIR)/cmd_parser.rel $(BUILDDIR)/httpd/page_impl.rel $(BUILDDIR)/rtl837x_lldp.rel: $(VERSION_HEADER)
+ifeq ($(SHARE_CHIPSET_OBJECTS),1)
+CHIPSET_CCFLAGS_STAMP = $(OBJECT_DIR)/.ccflags
+$(CHIPSET_CCFLAGS_STAMP): FORCE
+	@mkdir -p "$(@D)"
+	@echo '$(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' > $@
+
+$(filter $(OBJECT_DIR)/%,$(OBJS)): $(OBJECT_DIR)/%.rel: %.c $(CHIPSET_CCFLAGS_STAMP) | create_build_dir html_data.h
+	@mkdir -p "$(@D)"
+	$(CC) -MMD $(CC_FLAGS) $(CHIPSET_CC_FLAGS) -o $@ -c $<
+
+$(OBJS) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel: $(or $(SDCC),$(shell command -v "$(firstword $(CC))"))
+endif
+
+$(OBJECT_DIR)/cmd_parser.rel $(BUILDDIR)/httpd/page_impl.rel $(OBJECT_DIR)/rtl837x_lldp.rel: $(VERSION_HEADER)
 
 ifneq ($(strip $(MACHINE_DESCRIPTOR)),)
 $(BUILDDIR)/machine/pcb/$(MACHINE_PCB_NAME).rel: $(MACHINE_DESCRIPTOR)
@@ -383,7 +404,7 @@ firmware_all: $(MACHINE_REGISTRY)
 	@mkdir -p -- "$(OUTPUT_DIR)"
 	@set -e; \
 	for machine in $(MACHINE_DEFS); do \
-		$(MAKE) firmware_verify MACHINE="$$machine" GIT_VERSION="$(GIT_VERSION)" \
+		$(MAKE) firmware_verify MACHINE="$$machine" GIT_VERSION="$(GIT_VERSION)" SHARE_CHIPSET_OBJECTS=1 \
 			OUTPUT="$(OUTPUT_DIR)/rtlplayground-$(GIT_VERSION)-$$machine.bin"; \
 	done
 	@set -- "$(OUTPUT_DIR)"/*.bin; \
