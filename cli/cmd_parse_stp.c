@@ -10,6 +10,13 @@
 __xdata uint32_t stp_cli_cost;
 __xdata uint8_t  stp_cli_val;
 
+/*
+ * TODO: ON REMOVAL OF THE BACK COMPAT HANDLERS
+ * we need to clean up the port etc from here
+ * this should be only global STP settings, all
+ * port/lag should be moved to be on port x stp-*
+ */
+
 void cmd_parse_stp__(void) __banked __reentrant
 {
 	uint8_t port;
