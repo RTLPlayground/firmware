@@ -32,6 +32,7 @@ SDCC_BANNER = $(if $(SDCC_REV),sdcc/ at $(SDCC_REV),$(SDCC_TOOLCHAIN)) ($(words 
 else
 SDCC_BANNER = system
 endif
+CC_PATH := $(or $(SDCC),$(realpath $(shell command -v "$(firstword $(CC))")))
 # Keep default constants in the fixed HOME code area.
 CC_FLAGS = -mmcs51 -I. -Imachine -Ihttpd -Iuip
 CHIPSET_CC_FLAGS =
@@ -338,7 +339,7 @@ CCFLAGS_STAMP := $(BUILDDIR)/.ccflags
 FORCE:
 
 $(CCFLAGS_STAMP): FORCE | create_build_dir
-	@echo '$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' > $@
+	@echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS)' > $@
 
 # The same for $(CONFIG): its path is stamped so switching to a config file
 # older than the image still rebuilds it, while $(CONFIG) itself as a normal
@@ -353,13 +354,13 @@ ifeq ($(SHARE_CHIPSET_OBJECTS),1)
 CHIPSET_CCFLAGS_STAMP = $(OBJECT_DIR)/.ccflags
 $(CHIPSET_CCFLAGS_STAMP): FORCE
 	@mkdir -p "$(@D)"
-	@echo '$(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' > $@
+	@echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' > $@
 
 $(filter $(OBJECT_DIR)/%,$(OBJS)): $(OBJECT_DIR)/%.rel: %.c $(CHIPSET_CCFLAGS_STAMP) | create_build_dir html_data.h
 	@mkdir -p "$(@D)"
 	$(CC) -MMD $(CC_FLAGS) $(CHIPSET_CC_FLAGS) -o $@ -c $<
 
-$(OBJS) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel: $(or $(SDCC),$(shell command -v "$(firstword $(CC))"))
+$(OBJS) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel: $(CC_PATH)
 endif
 
 $(OBJECT_DIR)/cmd_parser.rel $(BUILDDIR)/httpd/page_impl.rel $(OBJECT_DIR)/rtl837x_lldp.rel: $(VERSION_HEADER)
