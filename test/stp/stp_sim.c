@@ -100,6 +100,15 @@ uint8_t atoi_byte(uint8_t idx)
 	return (uint8_t)n;
 }
 
+uint8_t atoi_byte_word(uint8_t idx)
+{
+	uint8_t ret = atoi_byte(idx);
+	if (ret && !(cmd_buffer[idx+ret] == ' ' || cmd_buffer[idx+ret] == NUL)) {
+		return 0;
+	}
+	return ret;
+}
+
 uint8_t cmd_arg_port_separator(uint8_t idx)
 {
 	if (!atoi_byte(idx) || atoi_results_u8 < 1 || atoi_results_u8 > NPORTS)
