@@ -601,6 +601,21 @@ int main(int argc, char **argv)
 	for (int i = 0; i < 20; i++)
 		igmp_second();
 	CHECK(tbl_writes == 0, "ageing: the querier gone quiet, the membership is kept");
+
+	/* The querier back after a pause: the host gets a full interval to
+	 * answer in, not what was left on its timer when the queries stopped */
+	igmp_enable();
+	igmp_age = 6;
+	QUERY();
+	build(2, grp, IGMP_V2_REPORT, grp); igmp_packet_handler();	/* answered at once */
+	for (int i = 0; i < 20; i++)
+		igmp_second();		/* the last query: its timer stops 1 s before the end */
+	tbl_writes = 0;
+	SECONDS(6);			/* queries again, the host not answering */
+	CHECK(tbl_writes == 0, "ageing: the querier back, a full interval before the membership ends");
+	SECONDS(1);
+	CHECK(tbl_writes == 1, "ageing: and it ends after that without a report");
+	igmp_age = 4;
 	igmp_enable();
 	build_tagged(8, 30, all_hosts, IGMP_QUERY, none); igmp_packet_handler();	/* VLAN 30: not port 2's */
 	build(2, grp, IGMP_V2_REPORT, grp); igmp_packet_handler();
