@@ -123,8 +123,9 @@ For testing the following commands are provided on the serial console:
   ageing, since a group aged out there would be dropped as unknown once a querier is known.
   When queries reach a port again after such a pause, its memberships get a full interval
   to be refreshed in. Ports are asked per port, not per VLAN: a trunk in VLANs 1 and 20
-  gets the VLAN 1 querier's queries, so a VLAN 20 membership on it ages too. Up to 32 groups are aged; a group learned while all 32 are taken is not, until a report for
-  it finds one free. Memberships keep their timers across igmp off and on, as the table keeps
+  gets the VLAN 1 querier's queries, so a VLAN 20 membership on it ages too. Up to 32 groups
+  are aged; a group learned while all 32 are taken is not, until a report for it finds one
+  free. Memberships keep their timers across igmp off and on, as the table keeps
   the entries.
 
 > igmp router-age <seconds>
