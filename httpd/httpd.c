@@ -1025,7 +1025,7 @@ newdata:
 			} else if (is_word(q, "/counters.json")) {
 				uint8_t cport = q[20] - '0';
 				if (!send_counters(cport))
-					send_bad_request();
+					send_not_found();
 			} else if (is_word(q, "/eee.json")) {
 				send_eee();
 			} else if (is_word(q, "/bandwidth.json")) {
