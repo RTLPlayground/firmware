@@ -93,8 +93,11 @@ static void t_vlan(void)
 
 	/* 4095 is reserved, and an overlong vid parses as 0xffff */
 	slen = 0;
-	CHECK(!send_vlan(0xfff) && !send_vlan(0xffff) && !slen,
-	      "an ID outside the table is an error and writes no entry");
+	CHECK(!send_vlan(0xfff), "VLAN 4095 is an error");
+	CHECK(!slen, "and writes no entry");
+	slen = 0;
+	CHECK(!send_vlan(0xffff), "an overlong vid is an error");
+	CHECK(!slen, "and writes no entry");
 }
 
 static void t_vlanlist(void)
