@@ -73,6 +73,8 @@ void cmd_parse_port_NUMBER(void)
 		cmd_parse_port_NUMBER_storm();
 	} else if (cmd_compare(2, "ingress-filter")) {
 		cmd_parse_port_NUMBER_ingress_filter();
+	} else if (cmd_compare(2, "pause")) {
+		cmd_parse_port_NUMBER_pause();
 	}
 }
 
@@ -198,8 +200,6 @@ void set_phy_speed(void)
 			return;
 		}
 	}
-
-
 
 	phy_set_speed();
 	cmd_status = CMD_OK;
@@ -771,4 +771,12 @@ void cmd_parse_port_NUMBER_ingress_filter(void)
 		return;
 
 	cmd_status = CMD_OK;
+}
+
+// port 1 pause [tx-only|tx-only|auto|off]
+void cmd_parse_port_NUMBER_pause(void)
+{
+	cmd_expect_words(4);
+	// NOT IMPLEMENTED YET
+	return;
 }
