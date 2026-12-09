@@ -126,8 +126,7 @@ void print_sw_version(void) __banked {
 }
 
 void cmd_parse_debug(void) {
-	if (cmd_words_len < 2)
-		return;
+	cmd_at_least_words(2);
 
 	if (cmd_compare(1, "dns")) {
 		cmd_parse_debug_dns();
@@ -157,8 +156,8 @@ void cmd_parse_debug(void) {
 }
 
 void cmd_parse_feature(void) {
-	if (cmd_words_len < 2)
-		return;
+	cmd_at_least_words(2);
+
 	if (cmd_compare(1, "igmp")) {
 		cmd_parse_feature_igmp();
 	} else if (cmd_compare(1, "lldp")) {
@@ -169,8 +168,7 @@ void cmd_parse_feature(void) {
 }
 
 void cmd_parse_lag(void) {
-	if (cmd_words_len < 3)
-		return;
+	cmd_at_least_words(3);
 
 	if (atoi_byte_word(cmd_words_b[1]) != 1 || atoi_results_u8 > 4 || atoi_results_u8 < 1)
 		return;
@@ -179,20 +177,155 @@ void cmd_parse_lag(void) {
 }
 
 void cmd_parse_help(void) {
-	print_string("Sorry, there is no help at the moment.\n");
+	if (cmd_words_len < 2) {
+		print_string("Usage:\nhelp [debug|feature|lag|system|port|stp|vlan]");
+		return;
+	}
+	print_string("Usage: \n");
+	if (cmd_compare(1, "debug")) {
+		print_string(
+			"debug dns lookup <hostname>\n"
+			"debug leds\n"
+			"debug flash [s|u|j]\n"
+			"debug gpio\n"
+			"debug phyget <phy-id> <dev-id> <reg>\n"
+			"debug physet <phy-id> <dev-id> <reg> <value>\n"
+			"debug regget <reg>\n"
+			"debug regset <reg> <value>\n"
+			"debug rnd\n"
+			"debug sds\n"
+			"debug sdsget <sds-id> <page> <reg>\n"
+			"debug sdsset <sds-id> <page> <reg> <value>\n"
+		);
+	}
+	else if (cmd_compare(1, "feature")) {
+		print_string(
+			"feature igmp [on|off|show]\n"
+			"feature lldp [on|off|show]\n"
+			"feature stp [on|off|show]\n"
+		);
+	}
+	else if (cmd_compare(1, "lag")) {
+		print_string(
+				"lag <1-4> show\n"
+				"lag <1-4> static <port> [<port>...]\n"
+				"lag <1-4> lacp <port> [<port>...]\n"
+				"lag <1-4> hash [spa|smac|dmac|sip|dip|sport|dport] [...]\n"
+				"lag <1-4> stp [on|off|mcheck]\n"
+				"lag <1-4> stp-cost [auto|<1-200000000>]\n"
+				"lag <1-4> stp-edge [on|auto|off]\n"
+				"lag <1-4> stp-p2p [on|auto|off]\n"
+				"lag <1-4> stp-priority <0-240, multiple of 16>\n"
+				"lag <1-4> stp-guard [none|bpdu|root]\n"
+				"lag <1-4> stp-filter [on|off]\n"
+				"lag <1-4> remove\n"
+			);
+	}
+	else if (cmd_compare(1, "system")) {
+		print_string(
+			"system dns server <ip> [<ip>]\n"
+			"system dst [off|eu|us]\n"
+			"system factory-reset\n"
+			"system hostname show\n"
+			"system hostname set <name, max 23 chars>\n"
+			"system ip dhcp\n"
+			"system ip static <a.b.c.d/0-32>\n"
+			"system ip show\n"
+			"system mac show\n"
+			"system mac set <aa:bb:cc:dd:ee:ff>\n"
+			"system mac-table [show|clear]\n"
+			"system mgmt-vlan show\n"
+			"system mgmt-vlan set <1-4094>\n"
+			"system ntp server <hostname, max 47 chars>\n"
+			"system ntp interval <1-1440>\n"
+			"system ntp timezone <[+|-]hh[:mm]>\n"
+			"system ntp show\n"
+			"system ntp [on|off]\n"
+			"system password <password, max 20 chars>\n"
+			"system reboot\n"
+			"system session-timeout <1-65535>\n"
+			"system syslog server <ip>\n"
+			"system syslog port <1-65535>\n"
+			"system syslog [on|off|show]\n"
+			"system version\n"
+		);
+	}
+	else if (cmd_compare(1, "port")) {
+		print_string(
+			"port <port> show\n"
+			"port <port> name [<name, max 31 chars>]\n"
+			"port <port> cabletest [run|show]\n"
+			"port <port> speed [10g|5g|2g5|1g|auto]\n"
+			"port <port> speed [10m|100m] [full|half]\n"
+			"port <port> speed [10g|2g5|1g|100m|auto]\n"
+			"port <port> down\n"
+			"port <port> up\n"
+			"port <port> mtu <64-16383>\n"
+			"port <port> lldp [permit|block]\n"
+			"port <port> stp [on|off|mcheck]\n"
+			"port <port> stp-cost [auto|<1-200000000>]\n"
+			"port <port> stp-edge [on|auto|off]\n"
+			"port <port> stp-p2p [on|auto|off]\n"
+			"port <port> stp-priority <0-240, multiple of 16>\n"
+			"port <port> stp-guard [none|bpdu|root]\n"
+			"port <port> stp-filter [on|off]\n"
+			"port <port> pvid <0-4094>\n"
+			"port <port> untagged <1-4094>\n"
+			"port <port> tagged <1-4094>\n"
+			"port <port> remove-untagged <1-4094>\n"
+			"port <port> remove-tagged <1-4094>\n"
+			"port <port> isolation show\n"
+			"port <port> isolation off\n"
+			"port <port> isolation limit-to <port> [<port>...]\n"
+			"port <port> mirror-from show\n"
+			"port <port> mirror-from none\n"
+			"port <port> mirror-from ports <port>[r|t] [<port>[r|t]...]\n"
+			"port <port> eee show\n"
+			"port <port> eee disable\n"
+			"port <port> eee speed [100m|1g|2g5]\n"
+			"port <port> bw in off\n"
+			"port <port> bw in fc <rate hex 1-8, min 10>\n"
+			"port <port> bw in drop <rate hex 1-8, min 10>\n"
+			"port <port> bw out off\n"
+			"port <port> bw out limit <rate hex 1-8, min 10>\n"
+			"port <port> storm [bcast|mcast|ucast|umcast] <1-limit> [kbps|pps]\n"
+			"port <port> ingress-filter [untagged|tagged|none]\n"
+		);
+	}
+	else if (cmd_compare(1, "stp")) {
+		print_string(
+			"stp [on|off|status|clear]\n"
+			"stp prio <0-15>\n"
+			"stp hello <1-10>\n"
+			"stp maxage <6-40>\n"
+			"stp fwd <4-30>\n"
+			"stp txhold <1-10>\n"
+			"stp version [rstp|stp]\n"
+			"stp pathcost [long|short]\n"
+			"stp bpdu [filter|flood]\n"
+		);
+	}
+	else if (cmd_compare(1, "vlan")) {
+		print_string(
+			"vlan <1-4094> show\n"
+			"vlan <1-4094> create\n"
+			"vlan <1-4094> name [<name>]\n"
+			"vlan <1-4094> remove\n"
+		);
+	}
 	cmd_status = CMD_OK;
 }
 
 void cmd_parse_status(void) {
 	cmd_expect_words(1);
+
 	port_stats_print();
 	print_temps();
 	cmd_status = CMD_OK;
 }
 
 void cmd_parse_port(void) {
-	if (cmd_words_len < 2)
-		return;
+	cmd_at_least_words(2);
 
 	if (cmd_arg_port_separator(cmd_words_b[1]) == 0)
 		return;
@@ -243,6 +376,8 @@ void cmd_parse_system(void) {
 // vlan 1 <xxxx>
 void cmd_parse_vlan(void) {
 	cmd_at_least_words(2);
+
+
 
 	vlan_settings.vlan = 0;
 	vlan_settings.members = 0;

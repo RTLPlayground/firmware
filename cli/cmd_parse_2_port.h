@@ -43,5 +43,6 @@ void cmd_parse_port_NUMBER_bw_in_fc(void);
 void cmd_parse_port_NUMBER_bw_out(void);
 void cmd_parse_port_NUMBER_bw_out_limit(void);
 void cmd_parse_port_NUMBER_storm(void);
+void cmd_parse_port_NUMBER_pause(void);
 
 #endif
