@@ -31,6 +31,9 @@ __xdata uint8_t cmd_words_b[N_WORDS];
 // Error set by commands
 __xdata uint8_t cmd_status;
 
+// Pointer to custom error message
+__code const char * __xdata cmd_err_str;
+
 // Whether to use permit old format as well
 // set only for boot
 __xdata uint8_t cmd_back_compat;
@@ -64,6 +67,8 @@ void cmd_parser(void) __banked
 
 	// New handlers here
 	cmd_status = CMD_ERR_INVALID_COMMAND;
+	cmd_err_str = "";
+
 	if (cmd_compare(0, "debug")) {
 		cmd_parse_debug();
 	} else if (cmd_compare(0, "feature")) {
@@ -91,12 +96,41 @@ void cmd_parser(void) __banked
 	}
 
 	if (cmd_status != CMD_OK) {
-		if (cmd_status == CMD_ERR_INVALID_COMMAND) {
-			cmd_error("Unknown command\n");
+		switch (cmd_status) {
+		case CMD_ERR_CUSTOM_ERROR:
+			print_string("Error: ");
+			print_string(cmd_err_str);
+			print_string("\n");
+			return;
+		case CMD_ERR_INCOMPATIBLE:
+			print_string("Change is incompatible (e.g. EEE on SFP)\n");
+			return;
+		case CMD_ERR_INVALID_ARGUMENT:
+			print_string("Invalid arguments to command\n");
+			return;
+		case CMD_ERR_INVALID_COMMAND:
+			print_string("Invalid command\n");
+			return;
+		case CMD_ERR_TOO_LONG:
+			print_string("Command too long\n");
+			return;
+		case CMD_ERR_TOO_MANY_ARGUMENTS:
+			print_string("Too many arguments provided!\n");
+			return;
+		case CMD_ERR_TOO_FEW_ARGUMENTS:
+			print_string("Too few arguments provided!\n");
+			return;
+		case CMD_ERR_WRONG_ARGUMENT_COUNT:
+			print_string("Wrong number of arguments provided!\n");
+			return;
+		default:
+			print_string("UNKNOWN ERROR CODE: ");
+			print_byte(cmd_status);
+			print_string("\nThis is a bug in the firmware error handling\n");
 			return;
 		}
 	}
-	if (save_cmd && cmd_words_len && cmd_status == CMD_OK)
+	if (save_cmd && cmd_words_len)
 		cmd_history_save();
 }
 

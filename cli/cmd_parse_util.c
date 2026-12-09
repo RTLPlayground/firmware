@@ -13,6 +13,7 @@
 #pragma constseg BANK2
 
 extern __code const struct machine machine;
+extern __code const char * __xdata cmd_err_str;
 
 // Temporary for str to hex convertion value.
 // Support up to 32_bits.
@@ -420,11 +421,9 @@ err:
 
 void cmd_error(__code const char *msg)
 {
-	cmd_status = CMD_ERR_INVALID_ARGUMENT;
-	print_string("Error: ");
-	print_string(msg);
+	cmd_status = CMD_ERR_CUSTOM_ERROR;
+	cmd_err_str = msg;
 }
-
 
 uint8_t name_char(uint8_t c)
 {

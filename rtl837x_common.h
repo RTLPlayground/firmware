@@ -64,6 +64,8 @@ extern __xdata uint8_t sbuf[SBUF_SIZE];
 #define CMD_ERR_INVALID_COMMAND 4
 #define CMD_ERR_CUSTOM_ERROR 5
 #define CMD_ERR_INCOMPATIBLE 6
+#define CMD_ERR_TOO_FEW_ARGUMENTS 7
+#define CMD_ERR_WRONG_ARGUMENT_COUNT 8
 
 // For RX data, a proprietary RTL FRAME is inserted. Instead of 0x0800 for IPv4,
 // the RTL_FRAME_TAG_ID is used as part of an 8-byte tag. When VLAN is activated,
