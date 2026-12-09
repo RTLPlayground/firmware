@@ -223,7 +223,8 @@ SRCS = \
 	syslog.c \
 	timer.c \
 	udp_apps.c \
-	crypto/chacha20.c
+	crypto/chacha20.c \
+	crypto/random.c
 
 # RTL837x
 SRCS += \
@@ -244,7 +245,10 @@ SRCS += \
 	rtl837x_storm.c \
 	rtl837x_lacp.c \
 	rtl837x_trap.c \
-	rtl837x_stp_cli.c
+	rtl837x_stp_cli.c \
+	rtl837x_ptp.c \
+	rtl8224_ptp.c \
+	rtl8221_ptp.c
 SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
