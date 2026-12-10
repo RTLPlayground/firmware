@@ -38,6 +38,21 @@ __code const char * __xdata cmd_err_str;
 // set only for boot
 __xdata uint8_t cmd_back_compat;
 
+// The first word of a command
+#define VERBS(X) \
+	X("debug",   cmd_parse_debug) \
+	X("feature", cmd_parse_feature) \
+	X("lag",     cmd_parse_lag) \
+	X("help",    cmd_parse_help) \
+	X("show",    cmd_parse_show) \
+	X("port",    cmd_parse_port) \
+	X("status",  cmd_parse_status) \
+	X("stp",     cmd_parse_stp) \
+	X("system",  cmd_parse_system) \
+	X("vlan",    cmd_parse_vlan) \
+	X("history", cmd_parse_history)
+CMD_PARSER_TABLE(top_level_verbs, VERBS);
+
 // Identify command
 void cmd_parser(void) __banked
 {
@@ -69,33 +84,13 @@ void cmd_parser(void) __banked
 	cmd_status = CMD_ERR_INVALID_COMMAND;
 	cmd_err_str = "";
 
-	if (cmd_compare(0, "debug")) {
-		cmd_parse_debug();
-	} else if (cmd_compare(0, "feature")) {
-		cmd_parse_feature();
-	} else if (cmd_compare(0, "lag")) {
-		cmd_parse_lag();
-	} else if (cmd_compare(0, "help")) {
-		cmd_parse_help();
-	} else if (cmd_compare(0, "show")) {
-		cmd_parse_show();
-	} else if (cmd_compare(0, "port")) {
-		cmd_parse_port();
-	} else if (cmd_compare(0, "status")) {
-		cmd_parse_status();
-	} else if (cmd_compare(0, "stp")) {
-		cmd_parse_stp();
-	} else if (cmd_compare(0, "system")) {
-		cmd_parse_system();
 #ifdef HEALTH
-	} else if (cmd_compare(0, "health")) {
+	if (cmd_compare(0, "health"))
 		cmd_parse_health();
+	else
 #endif
-	} else if (cmd_compare(0, "vlan")) {
-		cmd_parse_vlan();
-	} else if (cmd_compare(0, "history")) {
-		cmd_parse_history();
-	}
+
+	cmd_execute(0, top_level_verbs);
 
 	if (cmd_status != CMD_OK) {
 		switch (cmd_status) {

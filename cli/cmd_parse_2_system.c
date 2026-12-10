@@ -5,6 +5,7 @@
 
 extern __xdata struct syslog_state syslog_state;
 extern __xdata struct dhcp_state dhcp_state;
+extern __code const struct machine machine;
 extern __xdata struct ntp_state ntp_state;
 extern __xdata uint16_t session_timeout;
 extern __xdata uint16_t management_vlan;
@@ -451,5 +452,22 @@ void cmd_parse_system_syslog_show(void) {
     } else {
         print_string("disabled\n");
     }
+    cmd_status = CMD_OK;
+}
+
+// system version
+void cmd_parse_system_version(void) {
+    cmd_expect_words(2);
+    print_sw_version();
+}
+
+void print_sw_version(void) __banked {
+    print_string("Software version: " VERSION_SW);
+    print_string("\nBuild date: " BUILD_DATE);
+    print_string("\nCompiler: SDCC " STR(__SDCC_VERSION_MAJOR) "." STR(__SDCC_VERSION_MINOR) "." STR(__SDCC_VERSION_PATCH) " #" STR(__SDCC_REVISION));
+    print_string("\nToolchain: " SDCC_TOOLCHAIN);
+    print_string("\nHardware: ");
+    print_string(machine.machine_name);
+    write_char('\n');
     cmd_status = CMD_OK;
 }

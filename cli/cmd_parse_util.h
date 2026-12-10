@@ -35,6 +35,35 @@ extern __xdata uint8_t atoi_results_u8;
 /* Does word `start` equal the NUL-terminated string `cmd`? */
 uint8_t cmd_compare(uint8_t start, __code const uint8_t * cmd);
 
+/*
+ * Keyword tables: a list macro applies X(name, handler) to each entry, and
+ * CMD_PARSER_TABLE turns it into a list of names and a matching list of
+ * handlers. cmd_execute(word, t) runs the handler whose name equals that word.
+ *
+ *   #define PORT_CMDS(X) \
+ *       X("show", cmd_parse_port_NUMBER_show) \
+ *       X("name", cmd_parse_port_NUMBER_name)
+ *   CMD_PARSER_TABLE(port_cmds, PORT_CMDS);
+ *   ...
+ *   cmd_execute(2, port_cmds);
+ *
+ * Handlers must be plain void(void) functions in the caller's bank.
+ */
+typedef void (*cmd_fn)(void);
+typedef __code const char *cmd_str;
+
+#define CMD_KEYWORD_NAME_(name, item) name,
+#define CMD_KEYWORD_ITEM_(name, item) item,
+
+#define CMD_PARSER_TABLE(t, LIST) \
+	static __code const cmd_str t##_names[] = { LIST(CMD_KEYWORD_NAME_) 0 }; \
+	static __code const cmd_fn t##_fns[] = { LIST(CMD_KEYWORD_ITEM_) }
+
+#define cmd_execute(word, t) cmd_execute_((word), t##_names, t##_fns)
+
+uint8_t cmd_match(uint8_t start, __code const cmd_str *list);
+void cmd_execute_(uint8_t word, __code const cmd_str *names, __code const cmd_fn *fns);
+
 uint8_t atoi_hex(uint8_t idx);
 uint8_t atoi_byte(uint8_t idx);
 uint8_t atoi_short(uint8_t idx);

@@ -51,7 +51,7 @@ void clear_command_history(void) __banked {
 	return;
 }
 
-/* Append the command line just executed to the history. The caller checks save_cmd and cmd_status. */
+// Append the command line just executed to the history. The caller checks save_cmd and cmd_status.
 void cmd_history_save(void) {
 	// Find end of the cmd-buffer, looking for the NUL-byte.
 	uint8_t i = cmd_words_b[cmd_words_len - 1];
@@ -70,103 +70,40 @@ void cmd_history_save(void) {
 	} while (i);
 }
 
-bool sfp_print_measurements(uint8_t sfp)
-{
-	if (!sfp_read_block(sfp, 92, 1))
-		return false;
+#define DEBUG_CMDS(X) \
+	X("dns",    cmd_parse_debug_dns) \
+	X("leds",   cmd_parse_debug_leds) \
+	X("flash",  cmd_parse_debug_flash) \
+	X("gpio",   cmd_parse_debug_gpio) \
+	X("phyget", cmd_parse_debug_phyget) \
+	X("physet", cmd_parse_debug_physet) \
+	X("regget", cmd_parse_debug_regget) \
+	X("regset", cmd_parse_debug_regset) \
+	X("rnd",    cmd_parse_debug_rnd) \
+	X("sds",    cmd_parse_debug_sds) \
+	X("sdsget", cmd_parse_debug_sdsget) \
+	X("sdsset", cmd_parse_debug_sdsset)
+CMD_PARSER_TABLE(debug_cmds, DEBUG_CMDS);
 
-	print_string("Options: "); print_byte(sfp_buf[0]); write_char('\n');
-	if (!(sfp_options[sfp] & 0x40))
-		return true;
-	if (!sfp_read_block(sfp, 224, 16))
-		return false;
-	print_string("Temp: "); print_byte(sfp_buf[0]); print_byte(sfp_buf[1]); write_char('\n');
-	print_string("Vcc: "); print_byte(sfp_buf[2]); print_byte(sfp_buf[3]); write_char('\n');
-	print_string("TX Bias: "); print_byte(sfp_buf[4]); print_byte(sfp_buf[5]); write_char('\n');
-	print_string("TX Power: "); print_byte(sfp_buf[6]); print_byte(sfp_buf[7]); write_char('\n');
-	print_string("RX Power: "); print_byte(sfp_buf[8]); print_byte(sfp_buf[9]); write_char('\n');
-	print_string("Laser: "); print_byte(sfp_buf[10]); print_byte(sfp_buf[11]); write_char('\n');
-	print_string("State: "); print_byte(sfp_buf[14]); write_char('\n');
-
-	return true;
-}
-
-static void print_temperature(uint16_t reg)
-{
-	int16_t v;
-
-	reg_read(reg);
-	v = SFR_DATA_U16;
-	if (v < 0) {
-		write_char('-');
-		v = -v;
-	}
-	itoa(v >> 7);
-	write_char('.');
-	itoa(((v & 0x7f) * 10) >> 7);
-	print_string(" C\n");
-}
-
-void print_temps(void) {
-	print_string("\nChip temperature: ");
-	print_temperature(RTL837X_TM_RESULT);
-	print_string("At power-on:      ");
-	print_temperature(RTL837X_TM_RESULT_POWERON);
-}
-
-void print_sw_version(void) __banked {
-	print_string("Software version: " VERSION_SW);
-	print_string("\nBuild date: " BUILD_DATE);
-	print_string("\nCompiler: SDCC " STR(__SDCC_VERSION_MAJOR) "." STR(__SDCC_VERSION_MINOR) "." STR(__SDCC_VERSION_PATCH) " #" STR(__SDCC_REVISION));
-	print_string("\nToolchain: " SDCC_TOOLCHAIN);
-	print_string("\nHardware: ");
-	print_string(machine.machine_name);
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
+// debug [dns|leds|...]
 void cmd_parse_debug(void) {
 	cmd_at_least_words(2);
-
-	if (cmd_compare(1, "dns")) {
-		cmd_parse_debug_dns();
-	} else if (cmd_compare(1, "leds")) {
-		cmd_parse_debug_leds();
-	} else if (cmd_compare(1, "flash")) {
-		cmd_parse_debug_flash();
-	} else if (cmd_compare(1, "gpio")) {
-		cmd_parse_debug_gpio();
-	} else if (cmd_compare(1, "phyget")) {
-		cmd_parse_debug_phyget();
-	} else if (cmd_compare(1, "physet")) {
-		cmd_parse_debug_physet();
-	} else if (cmd_compare(1, "regget")) {
-		cmd_parse_debug_regget();
-	} else if (cmd_compare(1, "regset")) {
-		cmd_parse_debug_regset();
-	} else if (cmd_compare(1, "rnd")) {
-		cmd_parse_debug_rnd();
-	} else if (cmd_compare(1, "sds")) {
-		cmd_parse_debug_sds();
-	} else if (cmd_compare(1, "sdsget")) {
-		cmd_parse_debug_sdsget();
-	} else if (cmd_compare(1, "sdsset")) {
-		cmd_parse_debug_sdsset();
-	}
+	cmd_execute(1, debug_cmds);
 }
 
+#define FEATURE_CMDS(X) \
+	X("igmp", cmd_parse_feature_igmp) \
+	X("lldp", cmd_parse_feature_lldp) \
+	X("stp",  cmd_parse_feature_stp)
+CMD_PARSER_TABLE(feature_cmds, FEATURE_CMDS);
+
+// feature [igmp|lldp|stp] ...
 void cmd_parse_feature(void) {
 	cmd_at_least_words(2);
-
-	if (cmd_compare(1, "igmp")) {
-		cmd_parse_feature_igmp();
-	} else if (cmd_compare(1, "lldp")) {
-		cmd_parse_feature_lldp();
-	} else if (cmd_compare(1, "stp")) {
-		cmd_parse_feature_stp();
-	}
+	cmd_execute(1, feature_cmds);
 }
 
+// lag 1 [show|...]
 void cmd_parse_lag(void) {
 	cmd_at_least_words(3);
 
@@ -320,8 +257,28 @@ void cmd_parse_status(void) {
 	cmd_expect_words(1);
 
 	port_stats_print();
-	print_temps();
+
+	print_string("\nChip temperature: ");
+	print_temperature(RTL837X_TM_RESULT);
+	print_string("At power-on:      ");
+	print_temperature(RTL837X_TM_RESULT_POWERON);
+
 	cmd_status = CMD_OK;
+}
+
+static void print_temperature(uint16_t reg) {
+	int16_t v;
+
+	reg_read(reg);
+	v = SFR_DATA_U16;
+	if (v < 0) {
+		write_char('-');
+		v = -v;
+	}
+	itoa(v >> 7);
+	write_char('.');
+	itoa(((v & 0x7f) * 10) >> 7);
+	print_string(" C\n");
 }
 
 void cmd_parse_port(void) {
@@ -334,10 +291,12 @@ void cmd_parse_port(void) {
 	cmd_parse_port_NUMBER();
 }
 
+// stp
 void cmd_parse_stp(void) {
 	cmd_parse_stp__();
 }
 
+// show
 void cmd_parse_show(void) {
 	cmd_at_least_words(1);
 	print_string(
@@ -350,39 +309,27 @@ void cmd_parse_show(void) {
 	cmd_status = CMD_OK;
 }
 
+#define SYSTEM_CMDS(X) \
+	X("dns",             cmd_parse_system_dns) \
+	X("dst",             cmd_parse_system_dst) \
+	X("factory-reset",   cmd_parse_system_factory_reset) \
+	X("hostname",        cmd_parse_system_hostname) \
+	X("ip",              cmd_parse_system_ip) \
+	X("mac",             cmd_parse_system_mac) \
+	X("mac-table",       cmd_parse_system_mac_table) \
+	X("mgmt-vlan",       cmd_parse_system_mgmt_vlan) \
+	X("ntp",             cmd_parse_system_ntp) \
+	X("password",        cmd_parse_system_password) \
+	X("reboot",          cmd_parse_system_reboot) \
+	X("session-timeout", cmd_parse_system_session_timeout) \
+	X("syslog",          cmd_parse_system_syslog) \
+	X("version",         cmd_parse_system_version)
+CMD_PARSER_TABLE(system_cmds, SYSTEM_CMDS);
+
+// system [dns|dst...]
 void cmd_parse_system(void) {
 	cmd_at_least_words(2);
-
-	if (cmd_compare(1, "dns")) {
-		cmd_parse_system_dns();
-	} else if (cmd_compare(1, "dst")) {
-		cmd_parse_system_dst();
-	} else if (cmd_compare(1, "factory-reset")) {
-		cmd_parse_system_factory_reset();
-	} else if (cmd_compare(1, "hostname")) {
-		cmd_parse_system_hostname();
-	} else if (cmd_compare(1, "ip")) {
-		cmd_parse_system_ip();
-	} else if (cmd_compare(1, "mac")) {
-		cmd_parse_system_mac();
-	} else if (cmd_compare(1, "mac-table")) {
-		cmd_parse_system_mac_table();
-	} else if (cmd_compare(1, "mgmt-vlan")) {
-		cmd_parse_system_mgmt_vlan();
-	} else if (cmd_compare(1, "ntp")) {
-		cmd_parse_system_ntp();
-	} else if (cmd_compare(1, "password")) {
-		cmd_parse_system_password();
-	} else if (cmd_compare(1, "reboot")) {
-		cmd_parse_system_reboot();
-	} else if (cmd_compare(1, "session-timeout")) {
-		cmd_parse_system_session_timeout();
-	} else if (cmd_compare(1, "syslog")) {
-		cmd_parse_system_syslog();
-	} else if (cmd_compare(1, "version")) {
-		cmd_expect_words(2);
-		print_sw_version();
-	}
+	cmd_execute(1, system_cmds);
 }
 
 // vlan 1 <xxxx>

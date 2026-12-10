@@ -448,3 +448,20 @@ static inline uint8_t isletter(uint8_t l)
 	l -= 'a';
 	return (l <= ('z'-'a'));
 }
+
+// find the index for the callback function in the list
+uint8_t cmd_match(uint8_t start, __code const cmd_str *list)
+{
+	for (uint8_t n = 1; *list; list++, n++)
+		if (cmd_compare(start, *list))
+			return n;
+	return 0;
+}
+
+/* Calls the handler whose name matches word `word`. Use cmd_execute(). */
+void cmd_execute_(uint8_t word, __code const cmd_str *names, __code const cmd_fn *fns)
+{
+	uint8_t i = cmd_match(word, names);
+	if (i)
+		fns[(uint8_t)(i - 1)]();
+}

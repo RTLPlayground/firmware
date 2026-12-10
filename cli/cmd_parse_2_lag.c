@@ -3,33 +3,27 @@
 #pragma codeseg BANK2
 #pragma constseg BANK2
 
-void cmd_parse_lag_NUMBER(void) {
+static void cmd_parse_lag_NUMBER_static(void) { cmd_parse_lag_NUMBER_ports(0); }
+static void cmd_parse_lag_NUMBER_lacp(void)   { cmd_parse_lag_NUMBER_ports(1); }
 
-    if (cmd_compare(2, "show")) {
-        cmd_parse_lag_NUMBER_show();
-    } else if (cmd_compare(2, "static")) {
-        cmd_parse_lag_NUMBER_ports(0);
-    } else if (cmd_compare(2, "lacp")) {
-        cmd_parse_lag_NUMBER_ports(1);
-    } else if (cmd_compare(2, "hash")) {
-        cmd_parse_lag_NUMBER_laghash();
-    } else if (cmd_compare( 2, "stp")) {
-        cmd_parse_lag_NUMBER_stp();
-    } else if (cmd_compare( 2, "stp-cost")) {
-        cmd_parse_lag_NUMBER_stp_cost();
-    } else if (cmd_compare( 2, "stp-edge")) {
-        cmd_parse_lag_NUMBER_stp_edge();
-    } else if (cmd_compare( 2, "stp-p2p")) {
-        cmd_parse_lag_NUMBER_stp_p2p();
-    } else if (cmd_compare( 2, "stp-priority")) {
-        cmd_parse_lag_NUMBER_stp_priority();
-    } else if (cmd_compare( 2, "stp-guard")) {
-        cmd_parse_lag_NUMBER_stp_guard();
-    } else if (cmd_compare( 2, "stp-filter")) {
-        cmd_parse_lag_NUMBER_stp_filter();
-    } else if (cmd_compare(2, "remove")) {
-        cmd_parse_lag_NUMBER_remove();
-    }
+// lag <n> <keyword> ...
+#define LAG_CMDS(X) \
+    X("show",         cmd_parse_lag_NUMBER_show) \
+    X("static",       cmd_parse_lag_NUMBER_static) \
+    X("lacp",         cmd_parse_lag_NUMBER_lacp) \
+    X("hash",         cmd_parse_lag_NUMBER_laghash) \
+    X("stp",          cmd_parse_lag_NUMBER_stp) \
+    X("stp-cost",     cmd_parse_lag_NUMBER_stp_cost) \
+    X("stp-edge",     cmd_parse_lag_NUMBER_stp_edge) \
+    X("stp-p2p",      cmd_parse_lag_NUMBER_stp_p2p) \
+    X("stp-priority", cmd_parse_lag_NUMBER_stp_priority) \
+    X("stp-guard",    cmd_parse_lag_NUMBER_stp_guard) \
+    X("stp-filter",   cmd_parse_lag_NUMBER_stp_filter) \
+    X("remove",       cmd_parse_lag_NUMBER_remove)
+CMD_PARSER_TABLE(lag_cmds, LAG_CMDS);
+
+void cmd_parse_lag_NUMBER(void) {
+    cmd_execute(2, lag_cmds);
 }
 
 // lag 1 show
