@@ -6,6 +6,13 @@ RTL8373-based 8×2.5G PoE + 1×10G SFP+ web-managed switch, sold as the
 this PCB ship with OEM firmware V100.x. It needs its own target because the LED
 wiring differs from V2.0.2.
 
+> [!NOTE]
+> Searching for this switch: the label reads ZX-AFGW-SWTG218ANS-150. The V2.0.2
+> board of the same switch is supported as `REALHD_PSW8_25MG` (RealHD
+> PSW8-25MG). This V1.2 board ships with OEM firmware V100.x, and the V200 OEM
+> firmware does not boot on it (see #725). The silkscreen between the two
+> heatsinks tells the two boards apart.
+
 > [!CAUTION]
 > This device contains a mains voltage power supply, which is a potentially lethal hazard. Even after the device is unplugged, high-voltage capacitors can remain charged afterward and may still shock you. Do not attempt to open/disassemble a mains powered device unless you understand how to do so safely.
 

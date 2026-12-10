@@ -15,15 +15,14 @@
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	.mac_flash_offset = 0x1FC000,
-	.n_sfp = 1,
 	.log_to_phys_port = {1, 2, 3, 4, 5, 6, 7, 8, 9},
-	.phys_to_log_port = {0, 1, 2, 3, 4, 5, 6, 7, 8},
-	.is_sfp = {0, 0, 0, 0, 0, 0, 0, 0, 1},
-	.sfp_port[0].pin_detect = GPIO38,
-	.sfp_port[0].pin_los = GPIO_NA,
-	.sfp_port[0].pin_tx_disable = GPIO_NA,
-	.sfp_port[0].sds = 1,
-	.sfp_port[0].i2c = I2CBUS( GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1 ),
+	.sds_settings[0] = EPHY_RTL8224(GPIO_NA),
+	// SFP+ port
+	.sds_settings[1].usage = SDS_SFP,
+	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO38,
+	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_NA,
+	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
+	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS( GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1 ),
 	.reset_pin = GPIO48_I2C_SCL1,
 	// OEM: pads 27 and 29 muxed to LED, only 29 enabled. The SYS LED (28) is
 	// left as RTLPlayground drives it on the V2.0.2 board.
