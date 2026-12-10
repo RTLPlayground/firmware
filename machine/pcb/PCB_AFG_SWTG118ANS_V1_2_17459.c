@@ -2,9 +2,8 @@
 #include "machine_defs.h"
 
 /*
- * PCB-AFG-SWTG118ANS-V1.2-17459 (RealHD PSW8-25MG / ZX-AFGW-SWTG218ANS-150,
- * boards shipped with OEM firmware V100.x). Same switch as V2.0.2_23308 but a
- * different LED wiring.
+ * PCB-AFG-SWTG118ANS-V1.2-17459. Same ports, SFP+, reset pin and MAC offset as
+ * PCB_AFGW_SWTG218ANS_V2_0_2_23308, different LED wiring.
  *
  * LED configuration taken from the OEM V100.9.9 LED init routine:
  *   LED1_0_SET0 = 0x01410141, LED3_2_SET0 = 0x01410174, LED3_0_SET1[7:0] = 0
@@ -12,7 +11,6 @@
  *   PORT_SET_SEL[17:16] = 1 (SFP port uses set 1)
  *   PIN_MUX_0 bits 27, 29 = 1; LED_GLB_IO_EN bit 29 = 1, bit 27 = 0
  *   LED_GLB_MUX_1..6 are NOT written: hardware default pad mux.
- * Everything else (ports, SFP, reset pin, MAC offset) as V2.0.2_23308.
  */
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
@@ -32,18 +30,22 @@ __code const struct machine machine = {
 	.high_leds = { .mux = LED_27 | LED_28_SYS | LED_29, .enable = LED_28_SYS | LED_29 },
 	.port_led_set = { 0, 0, 0, 0, 0, 0, 0, 0, 1},
 	.led_mux_custom = 0,
-	.led_sets = { { LEDS_2G5 | LEDS_LINK | LEDS_ACT,			// LED0 0x0141
+	.led_sets = {
+		{ /* RJ45: Green LED, 2.5G (OEM sets LED0, LED1 and LED3 alike) */
+			LEDS_2G5 | LEDS_LINK | LEDS_ACT,			// LED0 0x0141
 			LEDS_2G5 | LEDS_LINK | LEDS_ACT,			// LED1 0x0141
+			/* Amber LED, 1G/100M/10M */
 			LEDS_1G | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,	// LED2 0x0174
 			LEDS_2G5 | LEDS_LINK | LEDS_ACT				// LED3 0x0141
-		      },
-		      { LEDS_10G | LEDS_TWO_PAIR_5G | LEDS_5G | LEDS_TWO_PAIR_2G5
+		}, { /* SFP+ PORT: Blue LED, 10G */
+			LEDS_10G | LEDS_TWO_PAIR_5G | LEDS_5G | LEDS_TWO_PAIR_2G5
 			| LEDS_LINK | LEDS_ACT,					// LED0 0xf0140
 			0,							// LED1
+			/* Green LED, 2.5G/1G/100M */
 			LEDS_2G5 | LEDS_1G | LEDS_100M | LEDS_LINK | LEDS_ACT,	// LED2 0x0155
 			0							// LED3
-		      },
 		},
+	},
 };
 
 /*
