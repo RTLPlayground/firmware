@@ -266,7 +266,7 @@ void cmd_parse_status(void) {
 	cmd_status = CMD_OK;
 }
 
-static void print_temperature(uint16_t reg) {
+void print_temperature(uint16_t reg) {
 	int16_t v;
 
 	reg_read(reg);

@@ -35,7 +35,6 @@ void cmd_parse_history(void);
 void cmd_history_save(void);
 void clear_command_history(void) __banked;
 void print_sw_version(void) __banked;
-static void print_temperature(uint16_t reg);
 void cmd_parse_debug(void);
 void cmd_parse_feature(void);
 void cmd_parse_lag(void);
@@ -47,5 +46,6 @@ void cmd_parse_stp(void);
 void cmd_parse_system(void);
 void cmd_parse_show(void);
 void cmd_parse_vlan(void);
+void print_temperature(uint16_t reg);
 
 #endif
