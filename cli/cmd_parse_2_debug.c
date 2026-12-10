@@ -26,7 +26,6 @@ void cmd_parse_debug_dns(void)
 		dns_state.verbose = 1;
 		dns_lookup();
 
-		//ROB TODO decide if this should be moved to `show debug dns lookup` or something
 		if (dns_state.status == DNS_DONE) {
 			print_ip(dns_state.addr);
 			write_char('\n');

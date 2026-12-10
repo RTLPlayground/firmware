@@ -8,6 +8,7 @@
 #include "cmd_parse_2_stp.h"
 #include "cmd_parse_2_vlan.h"
 #include "cmd_parse_stp.h"
+#include "../machine.h"
 
 #pragma codeseg BANK2
 #pragma constseg BANK2
@@ -52,7 +53,7 @@ void clear_command_history(void) __banked {
 	return;
 }
 
-/* Append the command line just executed to the history. The caller checks save_cmd and cmd_status. */
+// Append the command line just executed to the history. The caller checks save_cmd and cmd_status.
 void cmd_history_save(void)
 {
 	// Find end of the cmd-buffer, looking for the NUL-byte.
@@ -72,106 +73,42 @@ void cmd_history_save(void)
 	} while (i);
 }
 
-bool sfp_print_measurements(uint8_t sfp)
-{
-	if (!sfp_read_block(sfp, 92, 1))
-		return false;
+#define DEBUG_CMDS(X) \
+	X("dns",    cmd_parse_debug_dns) \
+	X("leds",   cmd_parse_debug_leds) \
+	X("flash",  cmd_parse_debug_flash) \
+	X("gpio",   cmd_parse_debug_gpio) \
+	X("phyget", cmd_parse_debug_phyget) \
+	X("physet", cmd_parse_debug_physet) \
+	X("regget", cmd_parse_debug_regget) \
+	X("regset", cmd_parse_debug_regset) \
+	X("rnd",    cmd_parse_debug_rnd) \
+	X("sds",    cmd_parse_debug_sds) \
+	X("sdsget", cmd_parse_debug_sdsget) \
+	X("sdsset", cmd_parse_debug_sdsset)
+CMD_PARSER_TABLE(debug_cmds, DEBUG_CMDS);
 
-	print_string("Options: "); print_byte(sfp_buf[0]); write_char('\n');
-	if (!(sfp_options[sfp] & 0x40))
-		return true;
-	if (!sfp_read_block(sfp, 224, 16))
-		return false;
-	print_string("Temp: "); print_byte(sfp_buf[0]); print_byte(sfp_buf[1]); write_char('\n');
-	print_string("Vcc: "); print_byte(sfp_buf[2]); print_byte(sfp_buf[3]); write_char('\n');
-	print_string("TX Bias: "); print_byte(sfp_buf[4]); print_byte(sfp_buf[5]); write_char('\n');
-	print_string("TX Power: "); print_byte(sfp_buf[6]); print_byte(sfp_buf[7]); write_char('\n');
-	print_string("RX Power: "); print_byte(sfp_buf[8]); print_byte(sfp_buf[9]); write_char('\n');
-	print_string("Laser: "); print_byte(sfp_buf[10]); print_byte(sfp_buf[11]); write_char('\n');
-	print_string("State: "); print_byte(sfp_buf[14]); write_char('\n');
-
-	return true;
-}
-
-static void print_temperature(uint16_t reg)
-{
-	int16_t v;
-
-	reg_read(reg);
-	v = SFR_DATA_U16;
-	if (v < 0) {
-		write_char('-');
-		v = -v;
-	}
-	itoa(v >> 7);
-	write_char('.');
-	itoa(((v & 0x7f) * 10) >> 7);
-	print_string(" C\n");
-}
-
-void print_temps(void)
-{
-	print_string("\nChip temperature: ");
-	print_temperature(RTL837X_TM_RESULT);
-	print_string("At power-on:      ");
-	print_temperature(RTL837X_TM_RESULT_POWERON);
-}
-
-void print_sw_version(void) __banked {
-	print_string("Software version: " VERSION_SW);
-	print_string("\nBuild date: " BUILD_DATE);
-	print_string("\nCompiler: SDCC " STR(__SDCC_VERSION_MAJOR) "." STR(__SDCC_VERSION_MINOR) "." STR(__SDCC_VERSION_PATCH) " #" STR(__SDCC_REVISION));
-	print_string("\nToolchain: " SDCC_TOOLCHAIN);
-	print_string("\nHardware: ");
-	print_string(machine.machine_name);
-	write_char('\n');
-	cmd_status = CMD_OK;
-}
-
+// debug [dns|leds|...]
 void cmd_parse_debug(void)
 {
 	cmd_at_least_words(2);
-
-	if (cmd_compare(1, "dns")) {
-		cmd_parse_debug_dns();
-	} else if (cmd_compare(1, "leds")) {
-		cmd_parse_debug_leds();
-	} else if (cmd_compare(1, "flash")) {
-		cmd_parse_debug_flash();
-	} else if (cmd_compare(1, "gpio")) {
-		cmd_parse_debug_gpio();
-	} else if (cmd_compare(1, "phyget")) {
-		cmd_parse_debug_phyget();
-	} else if (cmd_compare(1, "physet")) {
-		cmd_parse_debug_physet();
-	} else if (cmd_compare(1, "regget")) {
-		cmd_parse_debug_regget();
-	} else if (cmd_compare(1, "regset")) {
-		cmd_parse_debug_regset();
-	} else if (cmd_compare(1, "rnd")) {
-		cmd_parse_debug_rnd();
-	} else if (cmd_compare(1, "sds")) {
-		cmd_parse_debug_sds();
-	} else if (cmd_compare(1, "sdsget")) {
-		cmd_parse_debug_sdsget();
-	} else if (cmd_compare(1, "sdsset")) {
-		cmd_parse_debug_sdsset();
-	}
+	cmd_execute(1, debug_cmds);
 }
 
+#define FEATURE_CMDS(X) \
+	X("igmp", cmd_parse_feature_igmp) \
+	X("lldp", cmd_parse_feature_lldp) \
+	X("stp",  cmd_parse_feature_stp)
+CMD_PARSER_TABLE(feature_cmds, FEATURE_CMDS);
+
+// feature [igmp|lldp|stp] ...
 void cmd_parse_feature(void)
 {
 	cmd_at_least_words(2);
-
-	if (cmd_compare(1, "igmp")) {
-		cmd_parse_feature_igmp();
-	} else if (cmd_compare(1, "lldp")) {
-		cmd_parse_feature_lldp();
-	} else if (cmd_compare(1, "stp")) {
-		cmd_parse_feature_stp();
-	}
+	cmd_execute(1, feature_cmds);
 }
 
+// lag 1 [show|...]
 void cmd_parse_lag(void)
 {
 	cmd_at_least_words(3);
@@ -186,6 +123,7 @@ void cmd_parse_help(void)
 {
 	if (cmd_words_len < 2) {
 		print_string("Usage:\nhelp [debug|feature|lag|system|port|stp|vlan]");
+		cmd_status = CMD_OK;
 		return;
 	}
 	print_string("Usage: \n");
@@ -214,19 +152,19 @@ void cmd_parse_help(void)
 	}
 	else if (cmd_compare(1, "lag")) {
 		print_string(
-				"lag <1-4> show\n"
-				"lag <1-4> static <port> [<port>...]\n"
-				"lag <1-4> lacp <port> [<port>...]\n"
-				"lag <1-4> hash [spa|smac|dmac|sip|dip|sport|dport] [...]\n"
-				"lag <1-4> stp [on|off|mcheck]\n"
-				"lag <1-4> stp-cost [auto|<1-200000000>]\n"
-				"lag <1-4> stp-edge [on|auto|off]\n"
-				"lag <1-4> stp-p2p [on|auto|off]\n"
-				"lag <1-4> stp-priority <0-240, multiple of 16>\n"
-				"lag <1-4> stp-guard [none|bpdu|root]\n"
-				"lag <1-4> stp-filter [on|off]\n"
-				"lag <1-4> remove\n"
-			);
+			"lag <1-4> show\n"
+			"lag <1-4> static <port> [<port>...]\n"
+			"lag <1-4> lacp <port> [<port>...]\n"
+			"lag <1-4> hash [spa|smac|dmac|sip|dip|sport|dport] [...]\n"
+			"lag <1-4> stp [on|off|mcheck]\n"
+			"lag <1-4> stp-cost [auto|<1-200000000>]\n"
+			"lag <1-4> stp-edge [on|auto|off]\n"
+			"lag <1-4> stp-p2p [on|auto|off]\n"
+			"lag <1-4> stp-priority <0-240, multiple of 16>\n"
+			"lag <1-4> stp-guard [none|bpdu|root]\n"
+			"lag <1-4> stp-filter [on|off]\n"
+			"lag <1-4> remove\n"
+		);
 	}
 	else if (cmd_compare(1, "system")) {
 		print_string(
@@ -264,7 +202,7 @@ void cmd_parse_help(void)
 			"port <port> cabletest [run|show]\n"
 			"port <port> speed [10g|5g|2g5|1g|auto]\n"
 			"port <port> speed [10m|100m] [full|half]\n"
-			"port <port> speed [10g|2g5|1g|100m|auto]\n"
+			"port <port> speed [10g|2g5|1g|100m|auto] (SFP ports)\n"
 			"port <port> down\n"
 			"port <port> up\n"
 			"port <port> mtu <64-16383>\n"
@@ -328,8 +266,29 @@ void cmd_parse_status(void)
 	cmd_expect_words(1);
 
 	port_stats_print();
-	print_temps();
+
+	print_string("\nChip temperature: ");
+	print_temperature(RTL837X_TM_RESULT);
+	print_string("At power-on:      ");
+	print_temperature(RTL837X_TM_RESULT_POWERON);
+
 	cmd_status = CMD_OK;
+}
+
+void print_temperature(uint16_t reg)
+{
+	int16_t v;
+
+	reg_read(reg);
+	v = SFR_DATA_U16;
+	if (v < 0) {
+		write_char('-');
+		v = -v;
+	}
+	itoa(v >> 7);
+	write_char('.');
+	itoa(((v & 0x7f) * 10) >> 7);
+	print_string(" C\n");
 }
 
 void cmd_parse_port(void)
@@ -339,15 +298,24 @@ void cmd_parse_port(void)
 	if (cmd_arg_port_separator(cmd_words_b[1]) == 0)
 		return;
 
-	//ROB TODO : port validation here, within the valid range of ports etc
+	if (!MACHINE_PORT_VALID(atoi_results_u8) || machine.log_to_phys_port[atoi_results_u8] == NOP) {
+		cmd_status = CMD_ERR_INVALID_ARGUMENT;
+		return;
+	}
+
+	// This is the point to add protections for ports in a lag if
+	// we decide to block them and move them to the other place
+
 	cmd_parse_port_NUMBER();
 }
 
+// stp
 void cmd_parse_stp(void)
 {
 	cmd_parse_stp__();
 }
 
+// show
 void cmd_parse_show(void)
 {
 	cmd_at_least_words(1);
@@ -361,40 +329,28 @@ void cmd_parse_show(void)
 	cmd_status = CMD_OK;
 }
 
+#define SYSTEM_CMDS(X) \
+	X("dns",             cmd_parse_system_dns) \
+	X("dst",             cmd_parse_system_dst) \
+	X("factory-reset",   cmd_parse_system_factory_reset) \
+	X("hostname",        cmd_parse_system_hostname) \
+	X("ip",              cmd_parse_system_ip) \
+	X("mac",             cmd_parse_system_mac) \
+	X("mac-table",       cmd_parse_system_mac_table) \
+	X("mgmt-vlan",       cmd_parse_system_mgmt_vlan) \
+	X("ntp",             cmd_parse_system_ntp) \
+	X("password",        cmd_parse_system_password) \
+	X("reboot",          cmd_parse_system_reboot) \
+	X("session-timeout", cmd_parse_system_session_timeout) \
+	X("syslog",          cmd_parse_system_syslog) \
+	X("version",         cmd_parse_system_version)
+CMD_PARSER_TABLE(system_cmds, SYSTEM_CMDS);
+
+// system [dns|dst...]
 void cmd_parse_system(void)
 {
 	cmd_at_least_words(2);
-
-	if (cmd_compare(1, "dns")) {
-		cmd_parse_system_dns();
-	} else if (cmd_compare(1, "dst")) {
-		cmd_parse_system_dst();
-	} else if (cmd_compare(1, "factory-reset")) {
-		cmd_parse_system_factory_reset();
-	} else if (cmd_compare(1, "hostname")) {
-		cmd_parse_system_hostname();
-	} else if (cmd_compare(1, "ip")) {
-		cmd_parse_system_ip();
-	} else if (cmd_compare(1, "mac")) {
-		cmd_parse_system_mac();
-	} else if (cmd_compare(1, "mac-table")) {
-		cmd_parse_system_mac_table();
-	} else if (cmd_compare(1, "mgmt-vlan")) {
-		cmd_parse_system_mgmt_vlan();
-	} else if (cmd_compare(1, "ntp")) {
-		cmd_parse_system_ntp();
-	} else if (cmd_compare(1, "password")) {
-		cmd_parse_system_password();
-	} else if (cmd_compare(1, "reboot")) {
-		cmd_parse_system_reboot();
-	} else if (cmd_compare(1, "session-timeout")) {
-		cmd_parse_system_session_timeout();
-	} else if (cmd_compare(1, "syslog")) {
-		cmd_parse_system_syslog();
-	} else if (cmd_compare(1, "version")) {
-		cmd_expect_words(2);
-		print_sw_version();
-	}
+	cmd_execute(1, system_cmds);
 }
 
 // vlan 1 <xxxx>
