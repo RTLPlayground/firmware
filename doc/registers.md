@@ -5,6 +5,8 @@ from the stock firmware (register traces, Ghidra, see [ghidra.md](ghidra.md)),
 from Realtek SDK register names seen on stock firmware, from the similar
 RTL838x/RTL8367 families, and from experiments with this firmware. The names
 are those of [rtl837x_regs.h](../rtl837x_regs.h).
+Names and fields from the Realtek RTL8373 SDK that are not tested yet are in
+[registers-sdk.md](registers-sdk.md); entries here say when a name comes from it.
 
 Each entry says how sure we are:
 
@@ -76,11 +78,11 @@ only SerDes 0 and 1 are addressable). See [hardware.md](hardware.md).
 
 | Address | Name | Fields | |
 |---|---|---|---|
-| 0x0004 | `REG_CHIP_ID` | 31:16 chip, 0x8372/0x8373 (0x8224 on the RTL8224 over MDIO MMD30). 15:8 = 0x70 on "N" parts | confirmed |
+| 0x0004 | `REG_CHIP_ID` | 31:16 chip, 0x8372/0x8373 (0x8224 on the RTL8224 over MDIO MMD30). 15:11 first model letter (A = 1, so 14 = "N"), 10:6 second letter (SDK `MODEL_NAME_INFO`); the REM-8x RTL8372N reads 0x83727000 | confirmed |
 | 0x000c | `REG_CHIP_INFO` | Write 0xa to 19:16 to unlock the version, read, then clear. Stock: `00200000 → 002a0000 → 202a6818`. Fields not understood | trace |
 | 0x0010 | `REG_CHIP_UUID` | Per-chip value, XOR-folded into a local MAC when flash has none | comment |
 | 0x0014 | `REG_CHIP_LOT_NO` | As above | comment |
-| 0x0024 | `REG_RESET` | bit 0 whole chip reset (`reset_chip()` writes 1). bit 2 NIC reset, self-clearing | confirmed |
+| 0x0024 | `REG_RESET` | bit 0 whole chip reset (`reset_chip()` writes 1). bit 2 NIC reset, self-clearing. 10:7 enable of the four internal PHYs, 11 8051 enable (SDK `GPHY_EN`, `CFG_EN_8051`): 0xf80 on the REM-8x | 0, 2 confirmed; 7-11 read, names from the SDK |
 | 0x0338 | `TM_CTRL2` | bit 2 latch: set at reset, freezes the temperature at its power-on sample; `tm_init()` clears it | confirmed |
 | 0x0340 | `TM_RESULT` | Temperature. Bits 15:0 as int16: °C = v >> 7, fraction (v & 0x7f)/128. Bits 18:16 are 3 more fraction bits, ignored | confirmed |
 | 0x0350 | `TM_RESULT_POWERON` | Same format, sampled at power-on (`temp` command) | confirmed |
@@ -234,7 +236,7 @@ open jack.
 | 0x6400 | `MAC_RX_PAUSE_STS` | bit n: port n honours pause | comment |
 | 0x6404 | `MAC_EEE_ABLTY` | Unused; probably a per-port bitmap like its neighbours | guess |
 | 0x6408 | `MAC_MSTR_SLV_STS` | bit n: 1000BASE-T master | comment |
-| 0x6344 | `REG_MAC_FORCE_MODE` | + 4 × port. bits 1:0 force link (set for the CPU port, 0x6368); default 0x194, other bits probably speed/duplex/pause | comment |
+| 0x6344 | `REG_MAC_FORCE_MODE` | + 4 × port. 0 force, 1 link up (both set for the CPU port, 0x6368), 2 full duplex, 6:3 speed (the `REG_LINKS` code: 2 = 1G), 7 TX pause, 8 RX pause (SDK `MAC_FORCE_MODE_CTRL0`). REM-8x: ports 0x194, CPU 0x197, i.e. 1G full duplex with pause | bits 0-1 confirmed; rest read, names from the SDK |
 
 ## Interrupts
 
@@ -263,7 +265,7 @@ Frames move between the CPU and an 8-byte-slot ring through SFRs 0xb3-0xb7, see
 | 0x7860 | `REG_TX_CTRL` | bit 0 TX enable | confirmed |
 | 0x7874 | `REG_NIC_RX_BUFF_DATA` | Bytes waiting in the RX ring (15:0) | confirmed |
 | 0x787c | `REG_CPU_RX_CURR_PKT` | Slot of the current RX frame (× 8 = byte offset) | confirmed |
-| 0x7880 | — | Not used by this firmware. The stock managed firmware busy-waits on it until a frame arrives. Probably the RX write slot, where the hardware puts the next frame (the counterpart of 0x787c) | busy-wait trace; meaning guess |
+| 0x7880 | — | Free space in the TX ring, in 8-byte slots (SDK `NIC_TX_BUFF_AVAIL`, 10:0). Not used by this firmware; the stock managed firmware busy-waits on it. Idle it reads 0x2ff = 0x7fe − 0x4ff, the whole TX ring, while 0x787c differs, so it is not the RX write slot guessed before | read on the REM-8x (idle only) |
 | 0x7884 | `REG_NIC_TX_CURR_PKT` | Read after TX, value unused | comment |
 | 0x7890 | `REG_CPU_TX_CURR_PKT` | TX write slot | confirmed |
 
@@ -275,10 +277,9 @@ offloads), bytes 4-5 length.
 Frames to the CPU normally carry an 802.1Q tag after the RTL tag. Trapped IGMP
 is the exception: it keeps its ingress tagging (see [IGMP](#igmp--multicast)).
 
-To confirm 0x7880: with RX idle, read 0x787c, 0x7880 and 0x7874. If 0x7880 is
-the write slot, it equals 0x787c when the ring is empty. With frames waiting,
-(0x7880 − 0x787c) × 8 should match the byte count in 0x7874, modulo the ring
-size.
+0x7880 was checked as suggested here before: with RX idle (0x7874 = 0) it read
+0x2ff on both REM-8x chips while 0x787c read 0x35e and 0x126, so it is not the
+RX write slot. Whether it drops while a frame is being sent is not measured.
 
 ## MIB counters
 
@@ -287,6 +288,11 @@ size.
 | 0x0f60 | `STAT_GET` | Command: bit 0 execute/busy, 4:1 port, from bit 5 counter index (`STAT_GET(cnt, port)` macro) | confirmed |
 | 0x0f64 | `STAT_V_HIGH` | Bits 63:32 of the selected counter slot | confirmed |
 | 0x0f68 | `STAT_V_LOW` | Bits 31:0 | confirmed |
+
+The SDK names these two the other way round (`INDIRECT_ACCESS_CNT_L` at 0x0f64,
+`_CNT_H` at 0x0f68). On the REM-8x, counter 0 of Low's busy port 3 read 0x0f68 =
+0x0120f6d6, 0x012103fb, 0x012112f6 two seconds apart with 0x0f64 = 0: the low
+word is in 0x0f68, as above.
 
 There are 0x37 slots of 64 bits. A slot is one 64-bit counter or two 32-bit
 counters (first in the high half). Names are the `MIB` list in
@@ -452,7 +458,7 @@ of them.
 |---|---|---|---|
 | 0x125c + (port << 8) | `EEE_CTRL_BASE` | 0 RX LPI, 1 TX LPI | comment |
 | 0x642c | `RTL8373_PHY_EEE_ABLTY` | Shown as "EEE active" per port; only ports 0-7 are read | guess |
-| 0x1250 + (port << 8) | `RTL8373_REG_MAC_L2_PORT_MAX_LEN` | 13:0 max frame length (MTU, 64-16383). The `mtu` command writes the same value to 27:14 too | 13:0 confirmed |
+| 0x1250 + (port << 8) | `RTL8373_REG_MAC_L2_PORT_MAX_LEN` | 13:0 max frame length (MTU, 64-16383). The `mtu` command writes the same value to 27:14 too. The SDK names 13:0 the limit at 10/100M and 27:14 the one at 1G and up (`MAX_LEN_100M_10M_SEL`, `MAX_LEN_1G_2P5G_5G_10G_SEL`), 28 `MAX_LEN_TAG_INC`; both read 0x3fff on the REM-8x | 13:0 confirmed; the speed split from the SDK |
 
 ## Random numbers
 
@@ -477,7 +483,7 @@ Copied from stock firmware traces, used without a name:
 | 0x02f4 / 0x02f8 | The stock firmware writes the new / old value of each RTL8224 MMD30 register here before writing it over MDIO; copied in `rtl837x_init.c` and `rtl837x_phy.c` | trace |
 | 0x0b7c | bit 5 set at init | trace |
 | 0x5fd4 | bits 19, 20 set at init (interrupt block) | trace |
-| 0x7124 … 0x7148 | Ten registers, one per port, set to 0x1050 by the RTL8373 init; the RTL8372 stock firmware writes them too, this firmware does not. A diff of all register writes of an unmanaged SWTG024AS stock boot (in the simulator) finds only these ten missing. RTL8372 reset value 0x1032; writing 0x1050 on a running RTL8372 is harmless (it keeps forwarding). Function unknown, maybe an init missing from `rtl8372_init()` | trace, values read on silicon |
+| 0x7124 … 0x7148 | Ten registers, one per port, set to 0x1050 by the RTL8373 init; the RTL8372 stock firmware writes them too, this firmware does not. A diff of all register writes of an unmanaged SWTG024AS stock boot (in the simulator) finds only these ten missing. RTL8372 reset value 0x1032; writing 0x1050 on a running RTL8372 is harmless (it keeps forwarding). The SDK calls them `FC_PORT_ACT_CTRL`: 11:0 `ALLOW_PAGE_CNT`, 12 `ACT`, so 50 / 80 buffer pages for flow control. The REM-8x reads 0x1032 on ports 0-8 and 0x1050 on the CPU port (0x7148). Maybe an init missing from `rtl8372_init()` | trace, values read on silicon, names from the SDK |
 
 ## Known problems
 
