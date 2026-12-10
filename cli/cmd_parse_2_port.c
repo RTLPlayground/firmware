@@ -1,8 +1,7 @@
 #include "cmd_parse_2_port.h"
-
-#include "cmd_parse_stp.h"
 #include "cmd_parse_2_stp.h"
 #include "../rtl837x_common.h"
+
 #pragma codeseg BANK2
 #pragma constseg BANK2
 
@@ -11,6 +10,37 @@ extern __code const struct machine machine;
 
 static __code const char * __code const storm_types[STORM_TYPES] = { "bcast", "mcast", "ucast", "umcast" };
 
+// port <port> <keyword> ...
+#define PORT_CMDS(X) \
+	X("show",            cmd_parse_port_NUMBER_show) \
+	X("name",            cmd_parse_port_NUMBER_name) \
+	X("cabletest",       cmd_parse_port_NUMBER_cabletest) \
+	X("speed",           cmd_parse_port_NUMBER_speed) \
+	X("down",            cmd_parse_port_NUMBER_down) \
+	X("up",              cmd_parse_port_NUMBER_up) \
+	X("mtu",             cmd_parse_port_NUMBER_mtu) \
+	X("lldp",            cmd_parse_port_NUMBER_lldp) \
+	X("stp",             cmd_parse_port_NUMBER_stp) \
+	X("stp-edge",        cmd_parse_port_NUMBER_stp_edge) \
+	X("stp-cost",        cmd_parse_port_NUMBER_stp_cost) \
+	X("stp-p2p",         cmd_parse_port_NUMBER_stp_p2p) \
+	X("stp-priority",    cmd_parse_port_NUMBER_stp_priority) \
+	X("stp-guard",       cmd_parse_port_NUMBER_stp_guard) \
+	X("stp-filter",      cmd_parse_port_NUMBER_stp_filter) \
+	X("pvid",            cmd_parse_port_NUMBER_pvid) \
+	X("untagged",        cmd_parse_port_NUMBER_untagged) \
+	X("tagged",          cmd_parse_port_NUMBER_tagged) \
+	X("remove-untagged", cmd_parse_port_NUMBER_remove_untagged) \
+	X("remove-tagged",   cmd_parse_port_NUMBER_remove_tagged) \
+	X("isolation",       cmd_parse_port_NUMBER_isolation) \
+	X("mirror-from",     cmd_parse_port_NUMBER_mirror_from) \
+	X("eee",             cmd_parse_port_NUMBER_eee) \
+	X("bw",              cmd_parse_port_NUMBER_bw) \
+	X("storm",           cmd_parse_port_NUMBER_storm) \
+	X("ingress-filter",  cmd_parse_port_NUMBER_ingress_filter) \
+	X("pause",           cmd_parse_port_NUMBER_pause)
+CMD_PARSER_TABLE(port_cmds, PORT_CMDS);
+
 void cmd_parse_port_NUMBER(void)
 {
 	if (cmd_words_len < 3)
@@ -18,64 +48,7 @@ void cmd_parse_port_NUMBER(void)
 
 	phy_settings.port = atoi_results_u8;
 
-	// ROB TODO add protection into the port command itself for
-	// when the port is in a LAG
-
-	if (cmd_compare(2, "show")) {
-		cmd_parse_port_NUMBER_show();
-	} else if (cmd_compare(2, "name")) {
-		cmd_parse_port_NUMBER_name();
-	} else if (cmd_compare(2, "cabletest")) {
-		cmd_parse_port_NUMBER_cabletest();
-	} else if (cmd_compare(2, "speed")) {
-		cmd_parse_port_NUMBER_speed();
-	} else if (cmd_compare(2, "down")) {
-		cmd_parse_port_NUMBER_down();
-	} else if (cmd_compare(2, "up")) {
-		cmd_parse_port_NUMBER_up();
-	} else if (cmd_compare(2, "mtu")) {
-		cmd_parse_port_NUMBER_mtu();
-	} else if (cmd_compare(2, "lldp")) {
-		cmd_parse_port_NUMBER_lldp();
-	} else if (cmd_compare(2, "stp")) {
-		cmd_parse_port_NUMBER_stp();
-	} else if (cmd_compare(2, "stp-edge")) {
-		cmd_parse_port_NUMBER_stp_edge();
-	} else if (cmd_compare(2, "stp-cost")) {
-		cmd_parse_port_NUMBER_stp_cost();
-	} else if (cmd_compare(2, "stp-p2p")) {
-		cmd_parse_port_NUMBER_stp_p2p();
-	} else if (cmd_compare(2, "stp-priority")) {
-		cmd_parse_port_NUMBER_stp_priority();
-	} else if (cmd_compare(2, "stp-guard")) {
-		cmd_parse_port_NUMBER_stp_guard();
-	} else if (cmd_compare(2, "stp-filter")) {
-		cmd_parse_port_NUMBER_stp_filter();
-	} else if (cmd_compare(2, "pvid")) {
-		cmd_parse_port_NUMBER_pvid();
-	} else if (cmd_compare(2, "untagged")) {
-		cmd_parse_port_NUMBER_untagged();
-	} else if (cmd_compare(2, "tagged")) {
-		cmd_parse_port_NUMBER_tagged();
-	} else if (cmd_compare(2, "remove-untagged")) {
-		cmd_parse_port_NUMBER_remove_untagged();
-	} else if (cmd_compare(2, "remove-tagged")) {
-		cmd_parse_port_NUMBER_remove_tagged();
-	} else if (cmd_compare(2, "isolation")) {
-		cmd_parse_port_NUMBER_isolation();
-	} else if (cmd_compare(2, "mirror-from")) {
-		cmd_parse_port_NUMBER_mirror_from();
-	} else if (cmd_compare(2, "eee")) {
-		cmd_parse_port_NUMBER_eee();
-	} else if (cmd_compare(2, "bw")) {
-		cmd_parse_port_NUMBER_bw();
-	} else if (cmd_compare(2, "storm")) {
-		cmd_parse_port_NUMBER_storm();
-	} else if (cmd_compare(2, "ingress-filter")) {
-		cmd_parse_port_NUMBER_ingress_filter();
-	} else if (cmd_compare(2, "pause")) {
-		cmd_parse_port_NUMBER_pause();
-	}
+	cmd_execute(2, port_cmds);
 }
 
 // port 1 show
@@ -98,26 +71,19 @@ void cmd_parse_port_NUMBER_show(void)
 	print_short(mtu);
 	write_char('\n');
 
-	uint8_t slot = 0xFF;
-
-	if (phy_settings.port == MAC_SDS0)
-		slot = 0;
-	else if (phy_settings.port == MAC_SDS1)
-		slot = 1;
-
 	int8_t sds = port_to_sds(phy_settings.port);
-	if (slot < 0xFF && sds > 0 && machine.sds_settings[sds].usage == SDS_SFP) {
+	if (sds >= 0 && machine.sds_settings[sds].usage == SDS_SFP) {
 		print_string("\nPort ");
 		print_phys_port(phy_settings.port);
-		if (gpio_pin_test(machine.sds_settings[slot].sds_settings_t.sfp.pin_detect)) {
+		if (gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect)) {
 			print_string(" - empty\n");
-		} else if (!sfp_read_block(slot, 11, 2)) {
+		} else if (!sfp_read_block(sds, 11, 2)) {
 			print_string(" - I2C read failed on this slot\n");
 		} else {
 			print_string(" - Rate: "); print_byte(sfp_buf[1]);
 			print_string("  Encoding: "); print_byte(sfp_buf[0]);
 			write_char('\n');
-			if (!sfp_print_info(slot) || !sfp_print_measurements(slot))
+			if (!sfp_print_info(sds) || !sfp_print_measurements(sds))
 				print_string("Warning: I2C read failed on this slot\n");
 		}
 	}
@@ -559,9 +525,11 @@ void cmd_parse_port_NUMBER_eee(void)
 	if (cmd_compare(3, "show")) {
 		cmd_expect_words(4);
 		port_eee_status(phy_settings.port);
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(3, "disable")) {
 		cmd_expect_words(4);
 		port_eee_disable(phy_settings.port);
+		cmd_status = CMD_OK;
 	} else if (cmd_compare(3, "speed")) {
 		cmd_parse_port_NUMBER_eee_speed();
 	}
@@ -598,6 +566,7 @@ void cmd_parse_port_NUMBER_eee_speed(void)
 	}*/
 
 	port_eee_enable(phy_settings.port, speed);
+	cmd_status = CMD_OK;
 }
 
 // port 1 bw [in|out|show]
@@ -779,4 +748,26 @@ void cmd_parse_port_NUMBER_pause(void)
 	cmd_expect_words(4);
 	// NOT IMPLEMENTED YET
 	return;
+}
+
+bool sfp_print_measurements(uint8_t sfp)
+{
+	if (!sfp_read_block(sfp, 92, 1))
+		return false;
+
+	print_string("Options: "); print_byte(sfp_buf[0]); write_char('\n');
+	if (!(sfp_options[sfp] & 0x40))
+		return true;
+	if (!sfp_read_block(sfp, 224, 16))
+		return false;
+
+	print_string("Temp: "); print_byte(sfp_buf[0]); print_byte(sfp_buf[1]); write_char('\n');
+	print_string("Vcc: "); print_byte(sfp_buf[2]); print_byte(sfp_buf[3]); write_char('\n');
+	print_string("TX Bias: "); print_byte(sfp_buf[4]); print_byte(sfp_buf[5]); write_char('\n');
+	print_string("TX Power: "); print_byte(sfp_buf[6]); print_byte(sfp_buf[7]); write_char('\n');
+	print_string("RX Power: "); print_byte(sfp_buf[8]); print_byte(sfp_buf[9]); write_char('\n');
+	print_string("Laser: "); print_byte(sfp_buf[10]); print_byte(sfp_buf[11]); write_char('\n');
+	print_string("State: "); print_byte(sfp_buf[14]); write_char('\n');
+
+	return true;
 }

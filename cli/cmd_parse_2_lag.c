@@ -1,36 +1,39 @@
 #include "cmd_parse_2_lag.h"
 #include "cmd_parse_2_stp.h"
+
 #pragma codeseg BANK2
 #pragma constseg BANK2
 
+extern __code const struct machine machine;
+
+static void cmd_parse_lag_NUMBER_static(void)
+{
+	cmd_parse_lag_NUMBER_ports(0);
+}
+static void cmd_parse_lag_NUMBER_lacp(void)
+{
+	cmd_parse_lag_NUMBER_ports(1);
+}
+
+// lag <n> <keyword> ...
+#define LAG_CMDS(X) \
+	X("show",         cmd_parse_lag_NUMBER_show) \
+	X("static",       cmd_parse_lag_NUMBER_static) \
+	X("lacp",         cmd_parse_lag_NUMBER_lacp) \
+	X("hash",         cmd_parse_lag_NUMBER_laghash) \
+	X("stp",          cmd_parse_lag_NUMBER_stp) \
+	X("stp-cost",     cmd_parse_lag_NUMBER_stp_cost) \
+	X("stp-edge",     cmd_parse_lag_NUMBER_stp_edge) \
+	X("stp-p2p",      cmd_parse_lag_NUMBER_stp_p2p) \
+	X("stp-priority", cmd_parse_lag_NUMBER_stp_priority) \
+	X("stp-guard",    cmd_parse_lag_NUMBER_stp_guard) \
+	X("stp-filter",   cmd_parse_lag_NUMBER_stp_filter) \
+	X("remove",       cmd_parse_lag_NUMBER_remove)
+CMD_PARSER_TABLE(lag_cmds, LAG_CMDS);
+
 void cmd_parse_lag_NUMBER(void)
 {
-
-	if (cmd_compare(2, "show")) {
-		cmd_parse_lag_NUMBER_show();
-	} else if (cmd_compare(2, "static")) {
-		cmd_parse_lag_NUMBER_ports(0);
-	} else if (cmd_compare(2, "lacp")) {
-		cmd_parse_lag_NUMBER_ports(1);
-	} else if (cmd_compare(2, "hash")) {
-		cmd_parse_lag_NUMBER_laghash();
-	} else if (cmd_compare( 2, "stp")) {
-		cmd_parse_lag_NUMBER_stp();
-	} else if (cmd_compare( 2, "stp-cost")) {
-		cmd_parse_lag_NUMBER_stp_cost();
-	} else if (cmd_compare( 2, "stp-edge")) {
-		cmd_parse_lag_NUMBER_stp_edge();
-	} else if (cmd_compare( 2, "stp-p2p")) {
-		cmd_parse_lag_NUMBER_stp_p2p();
-	} else if (cmd_compare( 2, "stp-priority")) {
-		cmd_parse_lag_NUMBER_stp_priority();
-	} else if (cmd_compare( 2, "stp-guard")) {
-		cmd_parse_lag_NUMBER_stp_guard();
-	} else if (cmd_compare( 2, "stp-filter")) {
-		cmd_parse_lag_NUMBER_stp_filter();
-	} else if (cmd_compare(2, "remove")) {
-		cmd_parse_lag_NUMBER_remove();
-	}
+	cmd_execute(2, lag_cmds);
 }
 
 // lag 1 show
@@ -46,10 +49,12 @@ void cmd_parse_lag_NUMBER_show(void)
 		print_string(" disabled\n");
 	} else {
 		print_string(" member ports: ");
-		for (uint8_t j = 0; j < 10; j++) {  //ROB TODO make this machine dependent
-			if (members & 1) {
-				print_phys_port(j);
-				write_char(' ');
+		for (uint8_t j = 0; j <= MACHINE_MAX_PORT; j++) {
+			if (machine.log_to_phys_port[j] != NOP) {
+				if (members & 1) {
+					print_phys_port(j);
+					write_char(' ');
+				}
 			}
 			members >>= 1;
 		}

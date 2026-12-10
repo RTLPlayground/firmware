@@ -2,6 +2,7 @@
 
 #include "cmd_parse_stp.h"
 #include "cmd_parse_util.h"
+#include "cmd_parse_2_port.h"
 
 #pragma codeseg BANK2
 #pragma constseg BANK2

@@ -44,5 +44,6 @@ void cmd_parse_port_NUMBER_bw_out(void);
 void cmd_parse_port_NUMBER_bw_out_limit(void);
 void cmd_parse_port_NUMBER_storm(void);
 void cmd_parse_port_NUMBER_pause(void);
+bool sfp_print_measurements(uint8_t sfp);
 
 #endif

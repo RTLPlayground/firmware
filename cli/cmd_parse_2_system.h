@@ -28,5 +28,6 @@ void cmd_parse_system_syslog(void);
 void cmd_parse_system_syslog_port(void);
 void cmd_parse_system_syslog_show(void);
 void cmd_parse_system_syslog_server(void);
+void cmd_parse_system_version(void);
 
 #endif
