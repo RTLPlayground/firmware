@@ -3,6 +3,9 @@
 #include "cmd_parser.h"
 #include "cmd_parse_util.h"
 
+#pragma codeseg BANK2
+#pragma constseg BANK2
+
 extern __xdata uint16_t vlan_ptr;
 extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
 extern __code const uint8_t * __code const hex;

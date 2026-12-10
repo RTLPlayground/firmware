@@ -77,6 +77,8 @@ void cmd_parser(void) __banked
 		cmd_parse_lag();
 	} else if (cmd_compare(0, "help")) {
 		cmd_parse_help();
+	} else if (cmd_compare(0, "show")) {
+		cmd_parse_show();
 	} else if (cmd_compare(0, "port")) {
 		cmd_parse_port();
 	} else if (cmd_compare(0, "status")) {

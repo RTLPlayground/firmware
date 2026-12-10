@@ -45,6 +45,7 @@ void cmd_parse_port(void);
 void cmd_parse_remove(void);
 void cmd_parse_stp(void);
 void cmd_parse_system(void);
+void cmd_parse_show(void);
 void cmd_parse_vlan(void);
 
 bool sfp_print_measurements(uint8_t sfp);

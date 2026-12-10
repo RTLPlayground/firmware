@@ -338,6 +338,18 @@ void cmd_parse_stp(void) {
 	cmd_parse_stp__();
 }
 
+void cmd_parse_show(void) {
+	cmd_at_least_words(1);
+	print_string(
+		"show xxx is now how to see settings\n"
+		"Common uses:\n"
+		"Management IP: system ip show\n"
+		"Individual port status: port 1 show\n"
+		"Individual lag status: lag 1 show\n"
+	);
+	cmd_status = CMD_OK;
+}
+
 void cmd_parse_system(void) {
 	cmd_at_least_words(2);
 
@@ -376,8 +388,6 @@ void cmd_parse_system(void) {
 // vlan 1 <xxxx>
 void cmd_parse_vlan(void) {
 	cmd_at_least_words(2);
-
-
 
 	vlan_settings.vlan = 0;
 	vlan_settings.members = 0;
