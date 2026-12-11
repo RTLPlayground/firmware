@@ -5,6 +5,11 @@
     "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
   },
   {
+    "machine": "AMPCOM_WAMJHJ_8125MNG",
+    "friendly_name": "Ampcom WAMJHJ-8125MNG",
+    "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
+  },
+  {
     "machine": "BINARDAT_2G06_04210GSM",
     "friendly_name": "Binardat 2G06-04210GSM",
     "pcb": "20240111"
@@ -398,6 +403,11 @@
     "machine": "ZX-SWTG024AS",
     "friendly_name": "ZX-SWTG024AS",
     "pcb": "PCB_SWTG024AS_V1_0_16584"
+  },
+  {
+    "machine": "HORACO_ZX_SWTG015AS",
+    "friendly_name": "Horaco ZX-SWTG015AS",
+    "pcb": "PCB_SWTG115AS_V1_0_11639"
   },
   {
     "machine": "SODOLA_SL902_SWTGW218AS",
