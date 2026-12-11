@@ -225,6 +225,11 @@
     "pcb": "PCB_SWTG115AS_V2_0_16030"
   },
   {
+    "machine": "LIANGUO_LG_SG13P_2_5G",
+    "friendly_name": "Lianguo LG-SG13P-2.5G",
+    "pcb": "4P_2_5G_V1_3"
+  },
+  {
     "machine": "MOKERLINK_2G040210GSM",
     "friendly_name": "MokerLink 2G040210GSM",
     "pcb": "2M_PCB43_V1_1"
