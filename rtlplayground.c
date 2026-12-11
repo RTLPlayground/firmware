@@ -1251,6 +1251,8 @@ static void handle_tick(void)
 			arp_age_secs = 0;
 			uip_arp_timer();
 		}
+		if (igmpEnabled)
+			igmp_second();
 
 #ifdef DEBUG
 		print_sfr_data();
