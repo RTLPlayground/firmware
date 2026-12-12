@@ -194,6 +194,9 @@ textarea.cfg{
   padding:10px 12px;font:12px/1.5 ui-monospace,Consolas,monospace;resize:vertical;outline:none;
 }
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+#sy-cout{max-height:180px}
+#sy-concard.big{grid-column:1/-1}
+#sy-concard.big #sy-cout{height:70vh;max-height:none}
 .mut{color:var(--fg2)}
 .small{font-size:12px}
 .dangerzone{border-color:color-mix(in srgb,var(--bad) 40%,var(--bd))}
@@ -474,12 +477,13 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <button class="ctl pri" id="sy-pwapply" style="margin-top:8px" data-i18n="sy_pwapply">Change password</button>
           <p class="small mut" style="margin-top:8px" data-i18n="sy_pw_note">Takes effect immediately; save to flash to keep it after reboot.</p>
         </div>
-        <div class="card"><h2 data-i18n="sy_console">Console</h2>
+        <div class="card" id="sy-concard"><h2 style="display:flex;align-items:center"><span data-i18n="sy_console">Console</span>
+          <button class="ctl" id="sy-big" style="margin-left:auto;padding:0 7px" data-i18n-t="sy_big">&#x2922;</button></h2>
           <div style="display:flex;gap:8px">
             <input class="in" id="sy-cmd" style="flex:1" data-i18n-p="sy_cmd" spellcheck="false">
             <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
           </div>
-          <pre class="cfg" id="sy-cout" style="margin-top:10px;min-height:70px;max-height:180px;overflow:auto"></pre>
+          <pre class="cfg" id="sy-cout" style="margin-top:10px;min-height:70px;overflow:auto"></pre>
         </div>
         <div class="card"><h2 data-i18n="sy_display">Display</h2>
           <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
