@@ -1,4 +1,4 @@
-/* DHCP DISCOVER as the client puts it on the wire. */
+/* DHCP DISCOVER as the client puts it on the wire: source address, options, length. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -64,6 +64,8 @@ int main(void)
 	const uint8_t *type = find_opt(53);
 	assert(type && type[2] == 1);			/* it is a DISCOVER */
 	assert(uip_ipaddr_cmp(sent_from, ((uip_ipaddr_t){0, 0})));	/* RFC 2131 4.1: from 0.0.0.0 */
+	assert(!find_opt(50));				/* no "requested IP" of 0.0.0.0 */
+	assert(sent_len >= 300);			/* BOOTP minimum payload */
 	puts("test_dhcp: OK");
 	return 0;
 }

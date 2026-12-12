@@ -165,7 +165,6 @@ void dhcp_send_discover(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_MESSAGE_DISCOVER;
 
 	dhcp_addopt_client_id();
-	dhcp_addopt_request_ip();
 	dhcp_addopt_hostname();
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAMS;
@@ -175,13 +174,9 @@ void dhcp_send_discover(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
-	// Padding to 300 bytes
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
+	// BOOTP requires at least 300 bytes of payload
+	while (sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr < 300)
+		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
 
 	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 	dhcp_state.state = DHCP_DISCOVER_SENT;
@@ -211,13 +206,9 @@ void dhcp_send_request(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
-	// Padding to 300 bytes
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
+	// BOOTP requires at least 300 bytes of payload
+	while (sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr < 300)
+		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
 
 	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 	dhcp_state.state = DHCP_REQUEST_SENT;
