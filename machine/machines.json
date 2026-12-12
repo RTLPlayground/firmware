@@ -300,6 +300,11 @@
     "pcb": "PCB_SWTG024AS_V2_1_1_19023"
   },
   {
+    "machine": "SODOLA_SL902_SWTG024AS",
+    "friendly_name": "Sodola SL902-SWTG024AS",
+    "pcb": "PCB_SWTG024AS_V2_1_1_19023"
+  },
+  {
     "machine": "SODOLA_SL902_SWTGW215AS",
     "friendly_name": "Sodola SL902-SWTGW215AS",
     "pcb": "PCB_SWTG024AS_V2_1_0_19023__1S1C"
