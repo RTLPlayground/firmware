@@ -25,6 +25,7 @@ extern __xdata uint8_t sfr_data[4];
 extern __xdata uint16_t vlan_ptr;
 extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
 extern __xdata struct machine_runtime machine_detected;
+extern __xdata uint8_t cmd_status;
 
 __xdata	uint32_t l2_head;
 
@@ -248,6 +249,54 @@ void vlan_create(void) __banked
 
 }
 
+// Manipulates a single port status within a vlan
+void vlan_port_change(__xdata uint16_t vlan, __xdata uint8_t port, __xdata bool add, __xdata bool tagged) __banked
+{
+	__xdata uint16_t members;
+	__xdata uint16_t tag_set;
+	__xdata uint16_t untag;
+	__xdata uint16_t pmask = ((uint16_t)1) << port;
+
+	pmask &= ~PMASK_CPU;
+
+	vlan_get(vlan);
+	if (sfr_data[0] & 0x02) {
+		members = (((uint16_t)sfr_data[2] & 0x03) << 8) | sfr_data[3];
+		// Untag bits are 10-19, tagged members are those with their untag bit clear
+		tag_set = ~((((uint16_t)sfr_data[1] & 0x0f) << 6) | (sfr_data[2] >> 2)) & members;
+	} else {
+		if (!add) {
+			return;
+		}
+		// New VLAN: the CPU-port is always a tagged member
+		members = PMASK_CPU;
+		tag_set = PMASK_CPU;
+	}
+
+	if (add) {
+		members |= pmask;
+		if (tagged)
+			tag_set |= pmask;
+		else
+			tag_set &= ~pmask;
+	} else {
+		members &= ~pmask;
+		tag_set &= ~pmask;
+	}
+
+	// The untag set is every port not in the tagged set
+	untag = ~tag_set;
+
+	// On RTL8372, port-bits 0-2 must be 0, although they are not members
+	if (!machine_detected.isRTL8373)
+		untag &= 0x1f8;
+
+	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0x02, (untag >> 6) & 0x0f, (untag << 2) | (members >> 8), members);
+	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
+
+	wait_table_ready();
+	return;
+}
 
 /*
  * Configures a default VLAN 1 and enables 4k VLAN tables
@@ -620,6 +669,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 {
 	if (port_to_sds_usage(port) == SDS_SFP) {
 		print_string("EEE can't be enabled for SFP port "); print_phys_port(port); print_string("\n");
+		cmd_status = CMD_ERR_INCOMPATIBLE;
 		return;
 	}
 
@@ -633,6 +683,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV, PHY_EEE_BIT_100M);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_1000) {
@@ -643,6 +694,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV, PHY_EEE_BIT_1G | PHY_EEE_BIT_100M);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_2G5) {
@@ -653,6 +705,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, PHY_EEE_BIT_2G5);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_5G) {
@@ -663,6 +716,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, PHY_EEE_BIT_2G5 | PHY_EEE_BIT_5G);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
 	if (speed & EEE_10G) {
@@ -673,16 +727,18 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 			phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, PHY_EEE_BIT_2G5 | PHY_EEE_BIT_5G);
 			if (!(speed & EEE_NORESET))
 				phy_reset(port);
+			cmd_status = CMD_OK;
 			return;
 	}
-
 }
 
 
 void port_eee_disable(uint8_t port) __banked
 {
-	if (port_to_sds_usage(port) == SDS_SFP)
+	if (port_to_sds_usage(port) == SDS_SFP) {
+		cmd_status = CMD_ERR_INCOMPATIBLE;
 		return;
+	}
 
 	print_string("EEE off for "); print_phys_port(port); write_char('\n');
 	REG_SET(RTL837X_EEE_CTRL_BASE + (port << 8), 0);
@@ -691,6 +747,7 @@ void port_eee_disable(uint8_t port) __banked
 	// Disable EEE advertisement for 2.5GBASE-T via EEE Advertisement Reg 2
 	phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, 0);
 	phy_reset(port);
+	cmd_status = CMD_OK;
 }
 
 
@@ -703,6 +760,7 @@ void port_eee_status(uint8_t port) __banked
 
 	int8_t sds = port_to_sds(port);
 	if (sds >= 0) {
+		cmd_status = CMD_ERR_INCOMPATIBLE;
 		enum sds_type usage = machine.sds_settings[sds].usage;
 		switch (usage) {
 			case SDS_SFP:
@@ -796,6 +854,7 @@ void port_eee_status(uint8_t port) __banked
 	else
 		print_string(" INACTIVE ");
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 

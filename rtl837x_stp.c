@@ -18,7 +18,7 @@
 
 __xdata struct timer stp_step;
 
-extern __xdata uint8_t err_status;
+extern __xdata uint8_t cmd_status;
 
 // All entry points are __banked and nothing here runs from an interrupt,
 // so the module does not need to stay in the resident bank

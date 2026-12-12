@@ -1,0 +1,49 @@
+#ifndef _CMD_PARSE_PORT_H
+#define _CMD_PARSE_PORT_H
+#include "cmd_parse_util.h"
+
+void cmd_parse_port_NUMBER(void);
+void cmd_parse_port_NUMBER_show(void);
+void cmd_parse_port_NUMBER_ingress_filter(void);
+void cmd_parse_port_NUMBER_name(void);
+void cmd_parse_port_NUMBER_cabletest(void);
+void cmd_parse_port_NUMBER_cabletest_run(void);
+void cmd_parse_port_NUMBER_cabletest_show(void);
+void cmd_parse_port_NUMBER_speed(void);
+void cmd_parse_port_NUMBER_down(void);
+void cmd_parse_port_NUMBER_up(void);
+void cmd_parse_port_NUMBER_mtu(void);
+void cmd_parse_port_NUMBER_lldp(void);
+void cmd_parse_port_NUMBER_stp(void);
+void cmd_parse_port_NUMBER_stp_edge(void);
+void cmd_parse_port_NUMBER_stp_cost(void);
+void cmd_parse_port_NUMBER_stp_p2p(void);
+void cmd_parse_port_NUMBER_stp_priority(void);
+void cmd_parse_port_NUMBER_stp_guard(void);
+void cmd_parse_port_NUMBER_stp_filter(void);
+void cmd_parse_port_NUMBER_pvid(void);
+void cmd_parse_port_NUMBER_untagged(void);
+void cmd_parse_port_NUMBER_tagged(void);
+void cmd_parse_port_NUMBER_remove_untagged(void);
+void cmd_parse_port_NUMBER_remove_tagged(void);
+void cmd_parse_port_NUMBER_isolation(void);
+void cmd_parse_port_NUMBER_isolation_off(void);
+void cmd_parse_port_NUMBER_isolation_show(void);
+void cmd_parse_port_NUMBER_isolation_limit_to(void);
+void cmd_parse_port_NUMBER_mirror_from(void);
+void cmd_parse_port_NUMBER_mirror_from_none(void);
+void cmd_parse_port_NUMBER_mirror_from_ports(void);
+void cmd_parse_port_NUMBER_mirror_from_show(void);
+void cmd_parse_port_NUMBER_eee(void);
+void cmd_parse_port_NUMBER_eee_speed(void);
+void cmd_parse_port_NUMBER_bw(void);
+void cmd_parse_port_NUMBER_bw_in(void);
+void cmd_parse_port_NUMBER_bw_in_drop(void);
+void cmd_parse_port_NUMBER_bw_in_fc(void);
+void cmd_parse_port_NUMBER_bw_out(void);
+void cmd_parse_port_NUMBER_bw_out_limit(void);
+void cmd_parse_port_NUMBER_storm(void);
+void cmd_parse_port_NUMBER_pause(void);
+bool sfp_print_measurements(uint8_t sfp);
+
+#endif

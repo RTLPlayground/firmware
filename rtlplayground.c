@@ -22,7 +22,7 @@
 #include "rtl837x_cabletest.h"
 #include "rtl837x_serdes.h"
 #include "dhcp.h"
-#include "cmd_parser.h"
+#include "cli/cmd_parser.h"
 #include "cmd_editor.h"
 #include "uip/uipopt.h"
 #include "uip/uip.h"
@@ -1319,7 +1319,7 @@ void idle(void)
 	if (cmd_available) {
 		cmd_available = 0;
 		cmd_tokenize();
-		if (err_status == ERR_OK)
+		if (cmd_status == CMD_OK)
 			cmd_parser();
 		print_cmd_prompt();
 	}

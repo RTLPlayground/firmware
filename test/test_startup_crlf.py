@@ -18,10 +18,10 @@ harness=r"""
 #define CONFIG_LEN 1024
 #define FLASH_READ_BURST_SIZE 256
 #define CMD_BUF_SIZE 64
-#define ERR_OK 0
+#define CMD_OK 0
 #define NUL 0
 #define PASSWORD "test-default"
-uint8_t flash_buf[256],cmd_buffer[64],save_cmd,err_status;
+uint8_t flash_buf[256],cmd_buffer[64],save_cmd,cmd_status;
 char passwd[32],image[1024],seen[16][64];int count;
 struct {uint32_t addr;uint16_t len;} flash_region;
 void strtox(char*d,const char*s){strcpy(d,s);}
@@ -30,7 +30,7 @@ void print_string(const char*s){(void)s;}
 void print_string_x(uint8_t*s){(void)s;}
 void write_char(char c){(void)c;}
 void clear_command_history(void){}
-void cmd_tokenize(void){err_status=cmd_buffer[0]=='#'?1:0;}
+void cmd_tokenize(void){cmd_status=cmd_buffer[0]=='#'?1:0;}
 void cmd_parser(void){assert(count<16);strcpy(seen[count++],(char*)cmd_buffer);}
 """
 tests=r"""

@@ -3,7 +3,7 @@
 #include "page_impl.h"
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
-#include "cmd_parser.h"
+#include "cli/cmd_parser.h"
 #include "rtl837x_flash.h"
 #include "uip.h"
 #include "timer.h"
@@ -16,7 +16,7 @@
 #define SESSION_TIMEOUT_DEFAULT 3600
 
 /* Seconds of inactivity after which a session cookie stops validating.
- * Configurable with the "session" command, see cmd_parser.c. */
+ * Configurable with the "session" command, see cli/cmd_parse_1.c. */
 __xdata uint16_t session_timeout = SESSION_TIMEOUT_DEFAULT;
 
 #define CMARK_S 6
@@ -24,7 +24,7 @@ __xdata uint16_t session_timeout = SESSION_TIMEOUT_DEFAULT;
 #pragma codeseg BANK1
 #pragma constseg BANK1
 
-extern volatile __xdata uint8_t sfr_data[4];
+extern __xdata uint8_t sfr_data[4];
 extern __xdata uint8_t cmd_capture;	/* owned by rtlplayground.c, see write_char_no_syslog() */
 extern __code const uint8_t * __code const hex;
 extern __code const struct f_data f_data[];
@@ -617,12 +617,12 @@ static void run_cmd_body(__xdata uint8_t *body)
 	/* Commands that configure something print nothing at all. Saying
 	 * so beats an empty body, which reads the same as "nothing ran".
 	 * Only on success: a silent failure must not answer with "OK". */
-	if (err_status == ERR_OK && slen == hdr_len)
+	if (cmd_status == CMD_OK && slen == hdr_len)
 		slen += strtox(outbuf + slen, "OK\n");
 	/* On a parse error keep what the parser printed, because that text
 	 * is the explanation, and only restate the status. "400 NO" is as
 	 * long as "200 OK", so the header does not have to be rebuilt. */
-	if (err_status != ERR_OK) {
+	if (cmd_status != CMD_OK) {
 		outbuf[9] = '4';
 		outbuf[10] = '0';
 		outbuf[11] = '0';

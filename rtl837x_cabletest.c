@@ -140,7 +140,7 @@ static void cabletest_print(void)
 	}
 }
 
-void cabletest_run(void) __banked
+void cabletest_run(uint8_t port) __banked
 {
 	if (ct_state) {
 		print_string("Cable test running on port ");
@@ -148,19 +148,19 @@ void cabletest_run(void) __banked
 		write_char('\n');
 		return;
 	}
-	if (!machine_detected.isRTL8373 && (phy_settings.port < 4 || phy_settings.port > 7)) {
+	if (!machine_detected.isRTL8373 && (port < 4 || port > 7)) {
 		print_string("No cable test on this PHY\n");
 		return;
 	}
 
 	// A test started on a port that is off never ends and blocks the PHY until reset.
-	phy_read(phy_settings.port, PHY_MMD31, PHY_POWER);
+	phy_read(port, PHY_MMD31, PHY_POWER);
 	if (SFR_DATA_U16 & PHY_POWER_OFF) {
 		print_string("Port is off\n");
 		return;
 	}
 
-	ct_port = phy_settings.port;
+	ct_port = port;
 	phy_read(ct_port, PHY_MMD31, PHY_MMD31_FEDCR);
 	ct_bmcr = SFR_DATA_U16;
 
@@ -174,11 +174,6 @@ void cabletest_run(void) __banked
 
 void cabletest_show(void) __banked
 {
-	if (ct_state)
-		print_string("Cable test running\n");
-	else if (ct_port != phy_settings.port || !ct_have)
-		print_string("No cable test result\n");
-	else
 		cabletest_print();
 }
 
