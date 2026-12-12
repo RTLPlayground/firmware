@@ -1,0 +1,43 @@
+Allow MCS51 image-only links to skip the relocated assembler listings.
+The linker can then consume cached objects without their .lst files.
+
+Index: src/SDCCglobl.h
+===================================================================
+--- src/SDCCglobl.h
++++ src/SDCCglobl.h
+@@ -290,6 +290,7 @@
+     int parms_in_bank1;         /* DS390 - use reg bank1 to pass parameters */
+     int stack_size;             /* MCS51/DS390 - Tells the linker to allocate this space for stack */
+     int acall_ajmp;             /* MCS51 - Use acall/ajmp instead of lcall/ljmp */
++    int no_linker_listing;      /* MCS51 - Skip relocated assembler listings */
+     int no_ret_without_call;    /* MCS51 - Do not use ret independent of acall/lcall */
+     int use_non_free;           /* Search / include non-free licensed libraries and header files */
+     /* starting address of the segments */
+
+Index: src/mcs51/main.c
+===================================================================
+--- src/mcs51/main.c
++++ src/mcs51/main.c
+@@ -51,6 +51,7 @@
+     { 0, OPTION_HUGE_MODEL, NULL, "functions are banked, data in external space"},
+     { 0, OPTION_STACK_SIZE,  &options.stack_size, "Tells the linker to allocate this space for stack", CLAT_INTEGER },
+     { 0, "--acall-ajmp",     &options.acall_ajmp, "Use acall/ajmp instead of lcall/ljmp" },
++    { 0, "--no-linker-listing", &options.no_linker_listing, "Do not generate relocated assembler listings (.rst)" },
+     { 0, "--no-ret-without-call", &options.no_ret_without_call, "Do not use ret independent of acall/lcall" },
+     { 0, NULL }
+   };
+
+Index: src/SDCCmain.c
+===================================================================
+--- src/SDCCmain.c
++++ src/SDCCmain.c
+@@ -1881,7 +1881,8 @@
+         }
+       else                      /* For all the other ports which need linker script */
+         {
+-          fprintf (lnkfile, "-muwx\n-%c %s\n", out_fmt, dbuf_c_str (&binFileName));
++          fprintf (lnkfile, "-m%swx\n-%c %s\n", options.no_linker_listing ? "" : "u",
++                   out_fmt, dbuf_c_str (&binFileName));
+           if (TARGET_MCS51_LIKE)
+             fprintf (lnkfile, "-M\n");
+         }
