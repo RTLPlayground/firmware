@@ -165,7 +165,6 @@ void dhcp_send_discover(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_MESSAGE_DISCOVER;
 
 	dhcp_addopt_client_id();
-	dhcp_addopt_request_ip();
 	dhcp_addopt_hostname();
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAMS;
@@ -175,13 +174,9 @@ void dhcp_send_discover(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
-	// Padding to 300 bytes
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
+	// BOOTP requires at least 300 bytes of payload
+	while (sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr < 300)
+		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
 
 	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 	dhcp_state.state = DHCP_DISCOVER_SENT;
@@ -211,13 +206,9 @@ void dhcp_send_request(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
-	// Padding to 300 bytes
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
+	// BOOTP requires at least 300 bytes of payload
+	while (sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr < 300)
+		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
 
 	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 	dhcp_state.state = DHCP_REQUEST_SENT;
@@ -361,6 +352,8 @@ void dhcp_start(void) __banked
 	 * runs the state machine too and the timers count down once per socket. */
 	if (dhcp_state.state != DHCP_OFF)
 		dhcp_stop();
+	// RFC 2131 4.1: no address until the lease, or the DISCOVER goes out from a stale static IP
+	uip_ipaddr(&uip_hostaddr, 0,0,0,0);
 	uip_ipaddr(server, 255,255,255,255);
 	dhcp_state.conn = uip_udp_new(&server, HTONS(DHCPC_SERVER_PORT));
 	dhcp_state.current_ip[0] = dhcp_state.current_ip[1] = dhcp_state.current_ip[2] = dhcp_state.current_ip[3] = 0;
