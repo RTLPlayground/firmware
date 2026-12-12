@@ -173,6 +173,7 @@ struct machine {
 	// See stock RTL837X_REG_LED3_2_SETx and RTL837X_REG_LED1_0_SETx registers for reference configuration
 	uint32_t led_sets[4][4];
 	uint8_t led_mux_custom;
+	uint8_t led_serial;
 	uint8_t led_mux[28];
 	uint32_t mac_flash_offset;
 	// Read the flash with single-IO (CMD_FREAD) instead of DIO for MMIO/code
