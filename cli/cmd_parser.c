@@ -189,9 +189,9 @@ void cmd_tokenize(void) __banked
 #endif
 void execute_config(void) __banked
 {
-	cmd_back_compat = 1;
 	__xdata uint32_t pos = CONFIG_START;
 	__xdata uint8_t pages_left = CONFIG_LEN / FLASH_READ_BURST_SIZE;
+	__xdata uint8_t first_page = 1;
 
 	// Set default password, it can be overwritten in the configuration file
 	strtox(passwd, PASSWORD);
@@ -203,6 +203,12 @@ void execute_config(void) __banked
 		flash_region.addr = pos;
 		flash_region.len = FLASH_READ_BURST_SIZE;
 		flash_read_bulk(flash_buf);
+
+		if (first_page) {
+			// Version number comment starts new CLI config
+			cmd_back_compat = (flash_buf[0] != '#');
+			first_page = 0;
+		}
 
 		__xdata uint8_t cfg_idx = 0;
 		uint8_t c = 0;
@@ -221,7 +227,7 @@ void execute_config(void) __banked
 					skipping = 0;
 				} else {
 					cmd_buffer[cmd_idx] = NUL;
-					if (cmd_idx) {
+					if (cmd_idx && cmd_buffer[0] != '#') {
 						cmd_tokenize();
 						if (cmd_status == CMD_OK)
 							cmd_parser();
