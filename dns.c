@@ -211,6 +211,7 @@ void dns_show(void) __banked
 	else
 		print_string("failed");
 	write_char('\n');
+	cmd_status = CMD_OK;
 }
 
 

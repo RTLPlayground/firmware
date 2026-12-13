@@ -11,28 +11,38 @@ extern __xdata uint16_t session_timeout;
 extern __xdata uint16_t management_vlan;
 extern __xdata char passwd[21];
 
-// system dns server 10.10.10.10 20.20.20.20
+// system dns server
+// system dns show
 void cmd_parse_system_dns(void)
 {
-	cmd_expect_words_range(4,5);
-
+	cmd_at_least_words(3);
 	if (cmd_compare(2, "server")) {
-		__xdata uint8_t ip1[4] = {0,0,0,0};
-		__xdata uint8_t ip2[4] = {0,0,0,0};
-
-		if (parse_ip(cmd_words_b[3]) == 0)
-			return;
-		memcpy(ip1, ip, 4);
-		if (cmd_words_len == 5) {
-			if (parse_ip(cmd_words_b[4]) == 0)
-				return;
-			memcpy(ip2, ip, 4);
-		}
-		memcpy(dns_state.server[0], ip1, 4);
-		memcpy(dns_state.server[1], ip2, 4);
-		cmd_status = CMD_OK;
+		cmd_parse_system_dns_server();
+	} else if (cmd_compare(2, "show")) {
+		dns_show();
 	}
 }
+// system dns server 1.2.3.4 [5.6.7.8]
+void cmd_parse_system_dns_server(void)
+{
+	cmd_expect_words_range(4,5);
+	__xdata uint8_t ip1[4] = {0,0,0,0};
+	__xdata uint8_t ip2[4] = {0,0,0,0};
+
+	if (parse_ip(cmd_words_b[3]) == 0)
+		return;
+	memcpy(ip1, ip, 4);
+	if (cmd_words_len == 5) {
+		if (parse_ip(cmd_words_b[4]) == 0)
+			return;
+		memcpy(ip2, ip, 4);
+	}
+	memcpy(dns_state.server[0], ip1, 4);
+	memcpy(dns_state.server[1], ip2, 4);
+	cmd_status = CMD_OK;
+}
+
+
 // system dst [off|eu|us]
 void cmd_parse_system_dst(void)
 {
@@ -109,7 +119,7 @@ void cmd_parse_system_ip_show(void)
 	print_ip(uip_hostaddr);
 	print_string("Current netmask: ");
 	print_ip(uip_netmask); write_char('\n');
-	print_string("Current gw: ");
+	print_string("Current gateway: ");
 	print_ip(uip_draddr); write_char('\n');
 	if (dhcp_state.state == DHCP_LEASING) {
 		print_string(" (dhcp, renewal in sec: ");
@@ -133,6 +143,8 @@ void cmd_parse_system_ip(void)
 		cmd_status = CMD_OK;
 	} else if (cmd_compare(2, "static")) {
 		cmd_parse_system_ip_static();
+	} else if (cmd_compare(2, "gateway")) {
+		cmd_parse_system_ip_gateway();
 	} else if (cmd_compare(2, "show")) {
 		cmd_expect_words(3);
 		cmd_parse_system_ip_show();
@@ -161,6 +173,18 @@ void cmd_parse_system_ip_static(void)
 		bits = bits > 8 ? bits - 8 : 0;
 	}
 	uip_ipaddr(&uip_netmask, mask[0], mask[1], mask[2], mask[3]);
+	cmd_status = CMD_OK;
+}
+
+// system ip gateway <ip>
+void cmd_parse_system_ip_gateway(void)
+{
+	cmd_expect_words(4);
+	if (parse_ip(cmd_words_b[3]) == 0) {
+		return;
+	}
+
+	uip_ipaddr(&uip_draddr, ip[0], ip[1], ip[2], ip[3]);
 	cmd_status = CMD_OK;
 }
 
@@ -276,6 +300,7 @@ void cmd_parse_system_ntp_show(void)
 	ntp_show_time();
 	cmd_status = CMD_OK;
 }
+
 // system ntp
 void cmd_parse_system_ntp(void)
 {
