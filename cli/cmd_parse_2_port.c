@@ -71,6 +71,10 @@ void cmd_parse_port_NUMBER_show(void)
 	print_short(mtu);
 	write_char('\n');
 
+	print_string("PVID: ");
+	print_short(port_pvid_get(phy_settings.port));
+	write_char('\n');
+
 	int8_t sds = port_to_sds(phy_settings.port);
 	if (sds >= 0 && machine.sds_settings[sds].usage == SDS_SFP) {
 		print_string("\nPort ");
@@ -551,7 +555,7 @@ void cmd_parse_port_NUMBER_eee_speed(void)
 		return;
 
 	/*
-	 // ROBTODO check on the necessity of this, can be just refuse to eee if it's SDS_EPHY?
+	 // ROB TODO check on the necessity of this, can be just refuse to eee if it's SDS_EPHY?
 
 	if (port_to_sds_usage(port) == SDS_EPHY) {
 		uint8_t sds = port_to_sds(port);
@@ -685,9 +689,10 @@ void cmd_parse_port_NUMBER_bw_out_limit(void)
 }
 
 // port 1 bw-storm [bcast|mcast|ucast|umcast] <val> [pps|kbps]
+// port 1 bw-storm [bcast|mcast|ucast|umcast] off
 void cmd_parse_port_NUMBER_storm(void)
 {
-	cmd_expect_words(6);
+	cmd_expect_words_range(5,6);
 
 	uint8_t type = 0, d;
 	__xdata uint32_t rate;
@@ -698,25 +703,29 @@ void cmd_parse_port_NUMBER_storm(void)
 			return;
 	}
 
-	rate = 0;
-	p = &cmd_buffer[cmd_words_b[4]];
-	do {
-		d = *p++ - '0';
-		if (d > 9 || rate > 99999999)
-			return;
-		rate = (rate << 3) + (rate << 1) + d;
-	} while (*p != ' ' && *p != NUL);
+	if (cmd_compare(4, "off")) {
+		storm_off(phy_settings.port, type);
+	} else {
+		rate = 0;
+		p = &cmd_buffer[cmd_words_b[4]];
+		do {
+			d = *p++ - '0';
+			if (d > 9 || rate > 99999999)
+				return;
+			rate = (rate << 3) + (rate << 1) + d;
+		} while (*p != ' ' && *p != NUL);
 
-	if (cmd_compare(5, "pps")) {
-		if (!rate || rate > 0xfffff)
+		if (cmd_compare(5, "pps")) {
+			if (!rate || rate > 0xfffff)
+				return;
+			storm_set(phy_settings.port, type, rate, 1);
+		} else if (cmd_compare(5, "kbps")) {
+			if (!rate || rate > 10000000)
+				return;
+			storm_set(phy_settings.port, type, rate, 0);
+		} else
 			return;
-		storm_set(phy_settings.port, type, rate, 1);
-	} else if (cmd_compare(5, "kbps")) {
-		if (!rate || rate > 10000000)
-			return;
-		storm_set(phy_settings.port, type, rate, 0);
-	} else
-		return;
+	}
 	cmd_status = CMD_OK;
 }
 

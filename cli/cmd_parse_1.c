@@ -169,6 +169,7 @@ void cmd_parse_help(void)
 	else if (cmd_compare(1, "system")) {
 		print_string(
 			"system dns server <ip> [<ip>]\n"
+			"system dns show\n"
 			"system dst [off|eu|us]\n"
 			"system factory-reset\n"
 			"system hostname show\n"
@@ -176,6 +177,7 @@ void cmd_parse_help(void)
 			"system ip dhcp\n"
 			"system ip static <a.b.c.d/0-32>\n"
 			"system ip show\n"
+			"system ip gateway <a.b.c.d>\n"
 			"system mac show\n"
 			"system mac set <aa:bb:cc:dd:ee:ff>\n"
 			"system mac-table [show|clear]\n"
@@ -234,6 +236,7 @@ void cmd_parse_help(void)
 			"port <port> bw out off\n"
 			"port <port> bw out limit <rate hex 1-8, min 10>\n"
 			"port <port> storm [bcast|mcast|ucast|umcast] <1-limit> [kbps|pps]\n"
+			"port <port> storm [bcast|mcast|ucast|umcast] off\n"
 			"port <port> ingress-filter [untagged|tagged|none]\n"
 		);
 	}

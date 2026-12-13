@@ -2,6 +2,7 @@
 
 #include "cmd_parser.h"
 #include "cmd_parse_util.h"
+#include "../rtl837x_port.h"
 
 #pragma codeseg BANK2
 #pragma constseg BANK2
@@ -17,6 +18,11 @@ void cmd_parse_vlan_NUMBER_remove(void)
 
 	vlan_delete(vlan_settings.vlan);
 	cmd_status = CMD_OK;
+}
+
+char vlan_exists(void)
+{
+	return vlan_get(vlan_settings.vlan) == 0 && (sfr_data[0] & 0x02);
 }
 
 //vlan 2 name <name>
@@ -52,12 +58,32 @@ void cmd_parse_vlan_NUMBER_name(void)
 	} else {
 		vlan_name_remove(vlan_settings.vlan);
 	}
-	vlan_create();
+
+	if (!vlan_exists())
+		vlan_create();
+
 	cmd_status = CMD_OK;
 }
 
 // vlan 2 show
-// vlan 2 name <name
+void cmd_parse_vlan_NUMBER_show(void)
+{
+	cmd_expect_words(3);
+
+	if (!vlan_exists()) {
+		print_string("VLAN does not exist\n");
+		cmd_status = CMD_OK;
+		return;
+	}
+
+	//ROBTODO make this better output.
+
+	vlan_dump();
+	cmd_status = CMD_OK;
+}
+
+// vlan 2 show
+// vlan 2 name <name>
 // vlan 2 remove
 // vlan 2 create
 void cmd_parse_vlan_NUMBER(void)
@@ -65,11 +91,7 @@ void cmd_parse_vlan_NUMBER(void)
 	cmd_at_least_words(3);
 
 	if (cmd_compare(2, "show")) {
-		cmd_expect_words(3);
-
-		//ROBTODO make this better output.
-		vlan_dump();
-		cmd_status = CMD_OK;
+		cmd_parse_vlan_NUMBER_show();
 	} else if (cmd_compare(2, "name")) {
 		cmd_parse_vlan_NUMBER_name();
 	} else if (cmd_compare(2, "remove")) {

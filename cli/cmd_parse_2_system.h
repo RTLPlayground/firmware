@@ -4,6 +4,7 @@
 #include "../rtl837x_common.h"
 
 void cmd_parse_system_dns(void);
+void cmd_parse_system_dns_server(void);
 void cmd_parse_system_dst(void);
 void cmd_parse_system_factory_reset(void);
 void cmd_parse_system_hostname(void);
@@ -12,6 +13,7 @@ void cmd_parse_system_hostname_set(void);
 void cmd_parse_system_ip(void);
 void cmd_parse_system_ip_show(void);
 void cmd_parse_system_ip_static(void);
+void cmd_parse_system_ip_gateway(void);
 void cmd_parse_system_mac(void);
 void cmd_parse_system_mac_set(void);
 void cmd_parse_system_mac_show(void);
