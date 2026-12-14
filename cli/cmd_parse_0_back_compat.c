@@ -792,8 +792,6 @@ void cmd_parse_vlan__(void)
 				goto err;
 		}
 		vlan_create();
-	} else if (cmd_compare(1, "show")) {
-		vlan_dump();
 	} else {
 		goto err;
 	}

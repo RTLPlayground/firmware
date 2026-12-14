@@ -976,32 +976,42 @@ void print_port_ingress_filter_mode(vlan_ingress_mode_t mode) __banked
 	}
 }
 
-void print_vlan_ingress_port(uint8_t log_port) __banked
+void vlan_print(uint16_t vid) __banked
 {
-	print_phys_port(log_port);write_char('\t');
-	print_short(port_pvid_get(log_port));write_char('\t');
-	print_port_ingress_filter_mode(port_ingress_filter_get(log_port));write_char('\t');
-	port_ingress_vlan_filter_get(log_port) ? print_string("Enabled") : print_string("Disabled");
-	write_char('\n');
-}
-/*
- * Dumps the VLAN ingress configuration
- */
-void vlan_dump(void) __banked
-{
-	print_string("Ingress VLAN configuration:\n");
-	print_string("Port\tPVID\tType\tFiltering\n");
-	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
-		print_vlan_ingress_port(port);
+	if (vlan_get(vid) < 0 || !(sfr_data[0] & 0x02)) {
+		print_string("VLAN ");
+		itoa_short(vid);
+		print_string(" does not exist\n");
+		return;
 	}
-	print_vlan_ingress_port(9);
 
+	__xdata uint16_t members = (((uint16_t)sfr_data[2] & 0x03) << 8) | sfr_data[3];
+	__xdata uint16_t untagged = ((((uint16_t)sfr_data[1] & 0x0f) << 6) | (sfr_data[2] >> 2)) & members;
+
+	uint8_t port;
+
+	print_string("PVID: ");
+	for (port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (machine.log_to_phys_port[port] != NOP && port_pvid_get(port) == vid) {
+			write_char(' '); print_phys_port(port);
+		}
+	}
+
+	print_string("\nUntagged: ");
+	for (port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (machine.log_to_phys_port[port] != NOP && untagged & ((uint16_t)1 << port)) {
+			write_char(' '); print_phys_port(port);
+		}
+	}
+
+	print_string("\nTagged: ");
+	for (port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (machine.log_to_phys_port[port] != NOP && (members & ~untagged) & ((uint16_t)1 << port)) {
+			write_char(' '); print_phys_port(port);
+		}
+	}
 	write_char('\n');
-	print_string("Type - Which frame types are allowed: untagged, tagged or any\n");
-	print_string("Filtering - Whether packets not belonging to member VLANs on that port are dropped\n");
-	print_string("PVID - Assumed VLAN for untagged packets\n");
 }
-
 
 /** Set the ingress VLAN filtering */
 bool port_ingress_vlan_filter_set(uint8_t port, __xdata bool enabled) __banked

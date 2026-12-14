@@ -20,6 +20,7 @@ void cmd_parse_system_dns(void)
 		cmd_parse_system_dns_server();
 	} else if (cmd_compare(2, "show")) {
 		dns_show();
+		cmd_status = CMD_OK;
 	}
 }
 // system dns server 1.2.3.4 [5.6.7.8]
