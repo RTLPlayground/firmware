@@ -70,15 +70,17 @@ void cmd_parse_vlan_NUMBER_show(void)
 {
 	cmd_expect_words(3);
 
-	if (!vlan_exists()) {
-		print_string("VLAN does not exist\n");
-		cmd_status = CMD_OK;
-		return;
+	print_string("Name: ");
+	__xdata uint16_t name_index = vlan_name(vlan_settings.vlan);
+	if (name_index == 0xffff) {
+		print_string("(no name)");
+	} else {
+		while (vlan_names[name_index] && vlan_names[name_index] != ' ')
+			write_char(vlan_names[name_index++]);
 	}
+	print_string("\n");
 
-	//ROBTODO make this better output.
-
-	vlan_dump();
+	vlan_print(vlan_settings.vlan);
 	cmd_status = CMD_OK;
 }
 

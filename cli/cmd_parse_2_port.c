@@ -551,23 +551,15 @@ void cmd_parse_port_NUMBER_eee_speed(void)
 		speed = EEE_1000;
 	else if (cmd_compare(4, "2g5"))
 		speed = EEE_2G5;
-	else
-		return;
-
-	/*
-	 // ROB TODO check on the necessity of this, can be just refuse to eee if it's SDS_EPHY?
-
-	if (port_to_sds_usage(port) == SDS_EPHY) {
-		uint8_t sds = port_to_sds(port);
+	else if (cmd_compare(4, "10g") && port_to_sds_usage(phy_settings.port) == SDS_EPHY) {
+		uint8_t sds = port_to_sds(phy_settings.port);
 		uint8_t phy_type = machine.sds_settings[sds].sds_settings_t.ephy.type;
-		switch (get_phy_max_speed(phy_type)) {
-			case PHY_SPEED_10G:
-				speed = EEE_10G;
-				break;
-			default:
-				break;
-		}
-	}*/
+		if (get_phy_max_speed(phy_type) == PHY_SPEED_10G)
+			speed = EEE_10G;
+		else
+			return;
+	} else
+		return;
 
 	port_eee_enable(phy_settings.port, speed);
 	cmd_status = CMD_OK;
