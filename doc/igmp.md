@@ -96,7 +96,8 @@ without sources leaves, with sources joins. Block old sources (6) is not evaluat
 that joined by sources stays in the group until it leaves the group or the switch restarts.
 A trapped IGMP frame from a tagged port keeps its 802.1Q tag.
 An IGMP message with a bad checksum, shorter than 8 bytes or running past the frame is
-dropped, as on Linux: it is neither learned nor passed on.
+dropped before learning or forwarding. The checksum and IGMPv3 record parser both
+stop at the IPv4 total length, excluding Ethernet padding.
 Reports for groups in 224.0.0.0/24 are ignored: the switch floods that block
 even with IGMP on, and an entry for a group such as 224.0.0.251 (mDNS) would
 otherwise limit it to the ports that reported it, as RFC 4541 warns against.

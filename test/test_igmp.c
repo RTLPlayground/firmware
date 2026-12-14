@@ -218,23 +218,18 @@ static void check_forwarded_tagged(uint8_t port, const char *what)
 	      && !memcmp(o->igmp, tin.igmp, sizeof(tin.igmp)), msg);
 }
 
-/* The handler on the frame as the checks below leave it: the IP length to the
- * end of the frame and the IGMP checksum set again first (a check that edits
- * the frame after build() needn't). (igmp_packet_handler)() takes it as it is */
-static uint8_t handle(void)
+/* Only tests editing a valid frame call this. Leave lengths and checksums
+ * untouched when testing malformed messages or Ethernet padding. */
+static void finish_frame(void)
 {
-	unsigned ip = uip_buf[offsetof(struct wire_in, ethertype)] == 0x81 ? offsetof(struct wire_out, ip)
-									 : offsetof(struct wire_in, ip);
+	unsigned ip = uip_buf[offsetof(struct wire_in, ethertype)] == 0x81
+		? offsetof(struct wire_out, ip) : offsetof(struct wire_in, ip);
 	unsigned g = ip + ((uip_buf[ip] & 0x0f) << 2);
 
-	if (uip_len > g && uip_buf[ip + 9] == IGMP_PROTO) {
-		uip_buf[ip + 2] = (uip_len - ip) >> 8;
-		uip_buf[ip + 3] = uip_len - ip;
-		igmp_sum(&uip_buf[g], uip_len - g);
-	}
-	return (igmp_packet_handler)();
+	uip_buf[ip + 2] = (uip_len - ip) >> 8;
+	uip_buf[ip + 3] = uip_len - ip;
+	igmp_sum(&uip_buf[g], uip_len - g);
 }
-#define igmp_packet_handler() handle()
 
 static const uint8_t all_hosts[4] = {224, 0, 0, 1};
 static const uint8_t v3_reports[4] = {224, 0, 0, 22};
@@ -321,25 +316,46 @@ int main(int argc, char **argv)
 	link_up = 0x3ff;
 	lag_members[2] = 0;
 
+	/* An odd last byte contributes the high byte of the last word. */
+	build(2, grp, IGMP_V2_REPORT, grp);
+	uip_buf[offsetof(struct wire_in, igmp) + 8] = 0x31;
+	uip_len = offsetof(struct wire_in, igmp) + 9;
+	finish_frame();
+	tbl_writes = 0;
+	CHECK(igmp_packet_handler() == 1 && uip_len && tbl_writes > 0, "odd length: valid checksum");
+	build(2, grp, IGMP_V2_REPORT, grp);
+	uip_len = offsetof(struct wire_in, igmp) + 9;
+	finish_frame();
+	uip_buf[uip_len - 1] ^= 1;
+	tbl_writes = 0;
+	CHECK(igmp_packet_handler() == 1 && !uip_len && !tbl_writes, "odd length: last byte covered");
+
+	/* The record lies entirely in the Ethernet padding. */
+	build(4, v3_reports, IGMP_V3_REPORT, grp);
+	uip_buf[offsetof(struct wire_in, ip) + 3] = sizeof(in.ip) + 8;
+	igmp_sum(&uip_buf[offsetof(struct wire_in, igmp)], 8);
+	tbl_writes = 0;
+	CHECK(igmp_packet_handler() == 1 && !tbl_writes, "v3: padding cannot supply a group record");
+
 	/* A bad IGMP message is neither learned nor sent on, as on Linux */
 	build(2, grp, IGMP_V2_REPORT, grp);
 	uip_buf[offsetof(struct wire_in, igmp) + 3] ^= 1;
 	tbl_writes = 0;
-	CHECK((igmp_packet_handler)() == 1 && uip_len == 0 && tbl_writes == 0, "bad checksum: nothing learned, nothing sent");
+	CHECK(igmp_packet_handler() == 1 && uip_len == 0 && tbl_writes == 0, "bad checksum: nothing learned, nothing sent");
 	build(2, grp, IGMP_V2_REPORT, grp);
 	uip_buf[offsetof(struct wire_in, ip) + 3] += 2;	/* the IP packet past the frame */
 	tbl_writes = 0;
-	CHECK((igmp_packet_handler)() == 1 && uip_len == 0 && tbl_writes == 0, "IP length past the frame: dropped");
+	CHECK(igmp_packet_handler() == 1 && uip_len == 0 && tbl_writes == 0, "IP length past the frame: dropped");
 	build(2, grp, IGMP_V2_REPORT, grp);
 	uip_buf[offsetof(struct wire_in, ip) + 3] = sizeof(in.ip) + 6;	/* 6 bytes of IGMP */
 	tbl_writes = 0;
-	CHECK((igmp_packet_handler)() == 1 && uip_len == 0 && tbl_writes == 0, "IGMP shorter than 8 bytes: dropped");
+	CHECK(igmp_packet_handler() == 1 && uip_len == 0 && tbl_writes == 0, "IGMP shorter than 8 bytes: dropped");
 	build(2, grp, IGMP_V2_REPORT, grp);
 	uip_buf[offsetof(struct wire_in, ip) + 3] = sizeof(in.ip) + 8;	/* a v2 report and padding */
 	memset(&uip_buf[offsetof(struct wire_in, igmp) + 8], 0x5a, 8);
 	igmp_sum(&uip_buf[offsetof(struct wire_in, igmp)], 8);
 	tbl_writes = 0;
-	CHECK((igmp_packet_handler)() == 1 && uip_len && tbl_writes > 0, "padding after the IP packet: not summed");
+	CHECK(igmp_packet_handler() == 1 && uip_len && tbl_writes > 0, "padding after the IP packet: not summed");
 
 	build(8, all_hosts, 0x11, none);
 	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
@@ -386,13 +402,13 @@ int main(int argc, char **argv)
 #define REC(i) (offsetof(struct wire_in, igmp) + 8 + (i))
 #define RECORDS(n) (uip_buf[offsetof(struct wire_in, igmp) + 7] = (n))
 #define ADD(i, t, g) do { memset(&uip_buf[REC(i)], 0, 8); uip_buf[REC(i)] = (t); memcpy(&uip_buf[REC(i) + 4], (g), 4); } while (0)
-	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_EXCLUDE; igmp_packet_handler();
+	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_EXCLUDE; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "v3 current state exclude: learned");
-	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_ALLOW_NEW; igmp_packet_handler();
+	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_ALLOW_NEW; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "v3 allow new sources: learned");
-	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; uip_buf[REC(3)] = 1; uip_len += 4; igmp_packet_handler();
+	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; uip_buf[REC(3)] = 1; uip_len += 4; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "v3 include with a source: learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; igmp_packet_handler();
+	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; finish_frame(); igmp_packet_handler();
 	CHECK(tbl_writes == 1, "v3 include without sources: leave, nothing written");
 	CLR(); tbl_writes = 0; build(2, grp, IGMP_V2_REPORT, alias); igmp_packet_handler();
 	CHECK(tbl_writes == 0, "group that the table would key as 224.0.0.x: ignored");
@@ -400,26 +416,26 @@ int main(int argc, char **argv)
 	CHECK(tbl_writes == 0, "group outside 224.0.0.0/4: ignored");
 	CLR(); tbl_writes = 0; build(2, grp, IGMP_V2_REPORT, mdns); igmp_packet_handler();
 	CHECK(tbl_writes == 0, "group in 224.0.0.0/24: ignored");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = 6; igmp_packet_handler();
+	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = 6; finish_frame(); igmp_packet_handler();
 	CHECK(tbl_writes == 0, "v3 block old sources: ignored");
 	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2);
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 8; igmp_packet_handler();
+	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 8; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp2) && tbl_writes == 4, "v3 two records: both learned");
 	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp2); RECORDS(2);
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp); uip_len += 8; igmp_packet_handler();
+	ADD(8, IGMP_V3_IS_EXCLUDE, grp); uip_len += 8; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp) && tbl_writes == 4, "v3 two records, other order: both learned");
 	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; uip_buf[REC(3)] = 1;
-	ADD(12, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 12; igmp_packet_handler();
+	ADD(12, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 12; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp2) && tbl_writes == 4, "v3 record with a source, then another: both learned");
 	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2); uip_buf[REC(0)] = 6;
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 8; igmp_packet_handler();
+	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 8; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp2) && tbl_writes == 2, "v3 unknown record, then a known one: second learned");
 	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2);
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 4; igmp_packet_handler();
+	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 4; finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp) && tbl_writes == 2, "v3 second record cut: only the first learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(9); igmp_packet_handler();
+	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(9); finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp) && tbl_writes == 2, "v3 record count beyond the frame: only what is there");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(2)] = 0xff; uip_buf[REC(3)] = 0xff; igmp_packet_handler();
+	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(2)] = 0xff; uip_buf[REC(3)] = 0xff; finish_frame(); igmp_packet_handler();
 	CHECK(tbl_writes == 0, "v3 source count beyond any frame: nothing learned");
 	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_len = offsetof(struct wire_in, igmp) + 7; igmp_packet_handler();
 	CHECK(tbl_writes == 0, "v3 report cut before the record count: nothing learned");
@@ -428,13 +444,13 @@ int main(int argc, char **argv)
 	uip_buf[offsetof(struct wire_out, ip)] = 0x45;
 	memmove(&uip_buf[offsetof(struct wire_out, ip) + 20], &uip_buf[offsetof(struct wire_out, ip) + 24], 16);
 	uip_len -= 4;
-	igmp_packet_handler();
+	finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp), "tagged v2, IHL 5: group in table");
 	CLR(); build(2, grp, IGMP_V2_REPORT, grp);
 	uip_buf[offsetof(struct wire_in, ip)] = 0x45;
 	memmove(&uip_buf[offsetof(struct wire_in, ip) + 20], &uip_buf[offsetof(struct wire_in, ip) + 24], 16);
 	uip_len -= 4;
-	igmp_packet_handler();
+	finish_frame(); igmp_packet_handler();
 	CHECK(DIP_OK(grp), "untagged v2, IHL 5: group in table");
 
 	build_tagged(15, 2, all_hosts, 0x11, none);
@@ -532,7 +548,7 @@ int main(int argc, char **argv)
 	CHECK(lm_act == LOOKUP_MISS_FLOOD, "igmp on: unknown multicast flooded while no querier is known");
 	build(8, all_hosts, IGMP_QUERY, none);
 	uip_buf[offsetof(struct wire_in, igmp) + 3] ^= 1;
-	(igmp_packet_handler)();
+	igmp_packet_handler();
 	CHECK(uip_len == 0 && lm_act == LOOKUP_MISS_FLOOD, "bad checksum: a query makes no querier port");
 	CHECK(lut == 0, "igmp on: groups not looked up while no querier is known");
 	build(6, all_hosts, IGMP_QUERY, none);
