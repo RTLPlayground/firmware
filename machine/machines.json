@@ -250,6 +250,11 @@
     "pcb": "2M_PCB51_ML_V1_1__UNMANAGED"
   },
   {
+    "machine": "MOKERLINK_POE_2G08110GS",
+    "friendly_name": "MokerLink POE-2G08110GS",
+    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459__UNMANAGED"
+  },
+  {
     "machine": "MOKERLINK_ZX_SWTGW218AS",
     "friendly_name": "MokerLink ZX-SWTGW218AS",
     "pcb": "PCB_SWTG118AS_V2_0_16029"

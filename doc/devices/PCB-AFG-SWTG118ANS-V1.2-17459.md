@@ -52,6 +52,39 @@ make MACHINE=HORACO_ZX_AFGW_SWTG218ANS_150
   start, which RTLPlayground does not do on this target, so PoE stays off. See
   issue #265 / #712 for the work on PoE support.
 
+### MokerLink POE-2G08110GS
+
+The unmanaged **MokerLink POE-2G08110GS** (8 × 2.5G PoE, 1 × SFP+) uses this
+board. Not to be confused with the POE-2G080110GS (with an extra `0`), which is
+a different board ([2M-PCB51-ML-V1.1](2M-PCB51-ML-V1.1.md)).
+
+```
+make MACHINE=MOKERLINK_POE_2G08110GS
+```
+
+Differences from the Horaco build, found on a unit with the board dated
+2024-02-02:
+
+- **Flash**: 512 KB Winbond W25Q40 (`U23`). The OEM firmware is a ~80 KB
+  unmanaged Realtek image without web interface. Firmware updates from the web
+  interface need 1 MB and are refused: flash with a SOIC clip.
+- **MAC address**: none in flash (also none in the flash security registers)
+  and none on the label. RTLPlayground derives a locally administered one from
+  the chip ID; a `mac` line in the configuration sets another one.
+- **SFP+**: module detection is on `GPIO30`. `GPIO38` reads low with an empty
+  cage on this board.
+- **Reset button**: not fitted (`K1` empty), so the target has no reset pin.
+- **PoE**: works on its own, as with the OEM firmware; RTLPlayground needs
+  no PoE code for it. An extra MCU (`U2`, TSSOP-20 next to header `J3`, empty
+  on the Horaco) is fitted, the OEM firmware never accesses the PSE, and the
+  PSE does not answer on GPIO46/47. PoE can therefore not be monitored or
+  switched, and the PSE firmware upload used on the Horaco does not apply.
+- **Power supply**: 100 W (label), shared by the switch and PoE.
+
+Tested: RJ45 ports 1 (1G) and 8 (2.5G), PoE (powered device on ports 1 and 8, also
+after a cold start), SFP+ with a 1000BASE-T module (detect, insert/remove,
+link), saving the configuration across a power cycle.
+
 ### LED configuration
 
 Taken from the LED init routine of OEM firmware V100.9.9:
@@ -101,3 +134,18 @@ PCB Bottom:
 
 <img src="photos/PCB-AFG-SWTG118ANS-V1.2-17459/pcb_bottom.jpg" width="800" />
 
+MokerLink POE-2G08110GS, PCB top (`U2` fitted, `U15` empty):
+
+<img src="photos/PCB-AFG-SWTG118ANS-V1.2-17459/mokerlink_pcb_top.jpg" width="800" />
+
+MokerLink: `U2`, headers `J3` and `J4`:
+
+<img src="photos/PCB-AFG-SWTG118ANS-V1.2-17459/mokerlink_u2_j3_j4.jpg" width="800" />
+
+MokerLink: PSE `U20` (RTL8238B):
+
+<img src="photos/PCB-AFG-SWTG118ANS-V1.2-17459/mokerlink_pse_u20.jpg" width="800" />
+
+MokerLink: 512 KB flash `U23`, `U4` empty:
+
+<img src="photos/PCB-AFG-SWTG118ANS-V1.2-17459/mokerlink_flash_u23.jpg" width="800" />
