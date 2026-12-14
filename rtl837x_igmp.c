@@ -397,7 +397,25 @@ static void igmp_learn(void)
 	return;
 }
 
-static void igmp_snoop(void)
+
+/* The IGMP message from igmp_grp to the end of the IP packet: at least the
+ * 8 bytes every IGMP message has, within the frame, and its checksum right */
+static uint8_t igmp_checksum_ok(uint16_t end)
+{
+	__xdata uint16_t i, sum = 0, t;
+
+	if (end < igmp_grp + 8 || end > uip_len)
+		return 0;
+	for (i = igmp_grp; i < end; i += 2) {
+		t = ((uint16_t)uip_buf[i] << 8) | (i + 1 < end ? uip_buf[i + 1] : 0);
+		sum += t;
+		if (sum < t)
+			sum++;
+	}
+	return sum == 0xffff;
+}
+
+static void igmp_snoop(uint16_t end)
 {
 	__xdata uint16_t rec, n;
 
@@ -420,10 +438,10 @@ static void igmp_snoop(void)
 		break;
 	case IGMP_V3_REPORT:
 		rec = igmp_grp + IGMP_V3_RECORD_OFS;
-		if (uip_len < rec)
+		if (end < rec)
 			return;
 		n = ((uint16_t)uip_buf[igmp_grp + 6] << 8) | uip_buf[igmp_grp + 7];
-		for (; n-- && uip_len >= rec + IGMP_V3_RECORD_LEN && uip_buf[rec + 2] < 2;
+		for (; n-- && end >= rec + IGMP_V3_RECORD_LEN && uip_buf[rec + 2] < 2;
 		     rec += IGMP_V3_RECORD_LEN + ((((uint16_t)uip_buf[rec + 2] << 8) + uip_buf[rec + 3] + uip_buf[rec + 1]) << 2)) {
 			switch (uip_buf[rec]) {
 			case IGMP_V3_IS_INCLUDE:
@@ -446,7 +464,7 @@ static void igmp_snoop(void)
 		return;
 	}
 	igmp_grp += IGMP_GROUP_OFS;
-	if (uip_len < igmp_grp + 4)
+	if (end < igmp_grp + 4)
 		return;
 	igmp_learn();
 }
@@ -513,7 +531,7 @@ static void igmp_forward(void)
 uint8_t igmp_packet_handler(void) __banked
 {
 	__xdata uint8_t port = ((uint8_t)HTONS(IGMP_I->rtl_tag.pmask)) & 0x0f;
-	__xdata uint16_t vid, m;
+	__xdata uint16_t vid, m, end;
 	__xdata uint8_t lag;
 
 	igmp_vofs = TRAP_RX_BODY() - TRAP_RX_HDR_SIZE;
@@ -524,6 +542,12 @@ uint8_t igmp_packet_handler(void) __banked
 		return 1;
 	}
 	igmp_grp = IGMP_IP_HDR + igmp_vofs + ((IGMP_V->hlen & IGMP_IP_IHL) << 2);
+	// Ethernet padding belongs to neither the checksum nor the v3 records.
+	end = IGMP_IP_HDR + igmp_vofs + HTONS(IGMP_V->len);
+	if (!igmp_checksum_ok(end)) {	// as Linux: neither learned nor passed on
+		uip_len = 0;
+		return 1;
+	}
 	igmp_query = igmp_report = 0;
 	if (uip_len > igmp_grp) {
 		igmp_query = uip_buf[igmp_grp] == IGMP_QUERY;
@@ -551,7 +575,7 @@ uint8_t igmp_packet_handler(void) __banked
 			igmp_filter();
 		}
 	}
-	igmp_snoop();
+	igmp_snoop(end);
 	igmp_forward();
 	return 1;
 }
