@@ -397,6 +397,25 @@ static void igmp_learn(void)
 	return;
 }
 
+
+/* The IGMP message from igmp_grp to the end of the IP packet: at least the
+ * 8 bytes every IGMP message has, within the frame, and its checksum right */
+static uint8_t igmp_checksum_ok(void)
+{
+	__xdata uint16_t i, end, sum = 0, t;
+
+	end = IGMP_IP_HDR + igmp_vofs + HTONS(IGMP_V->len);
+	if (end < igmp_grp + 8 || end > uip_len)
+		return 0;
+	for (i = igmp_grp; i < end; i += 2) {
+		t = ((uint16_t)uip_buf[i] << 8) | (i + 1 < end ? uip_buf[i + 1] : 0);
+		sum += t;
+		if (sum < t)
+			sum++;
+	}
+	return sum == 0xffff;
+}
+
 static void igmp_snoop(void)
 {
 	__xdata uint16_t rec, n;
@@ -524,6 +543,10 @@ uint8_t igmp_packet_handler(void) __banked
 		return 1;
 	}
 	igmp_grp = IGMP_IP_HDR + igmp_vofs + ((IGMP_V->hlen & IGMP_IP_IHL) << 2);
+	if (!igmp_checksum_ok()) {	// as Linux: neither learned nor passed on
+		uip_len = 0;
+		return 1;
+	}
 	igmp_query = igmp_report = 0;
 	if (uip_len > igmp_grp) {
 		igmp_query = uip_buf[igmp_grp] == IGMP_QUERY;

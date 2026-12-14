@@ -113,6 +113,20 @@ struct wire_out {
 };
 
 static struct wire_in in;
+
+/* An IGMP message's checksum, set */
+static void igmp_sum(uint8_t *m, unsigned len)
+{
+	uint32_t sum = 0;
+
+	m[2] = m[3] = 0;
+	for (unsigned i = 0; i < len; i += 2)
+		sum += (m[i] << 8) | (i + 1 < len ? m[i + 1] : 0);
+	while (sum >> 16)
+		sum = (sum & 0xffff) + (sum >> 16);
+	m[2] = ~sum >> 8;
+	m[3] = ~sum;
+}
 static uint16_t rp;
 
 static void build(uint8_t port, const uint8_t dip[4], uint8_t type, const uint8_t grp[4])
@@ -138,6 +152,8 @@ static void build(uint8_t port, const uint8_t dip[4], uint8_t type, const uint8_
 	} else {
 		memcpy(&in.igmp[4], grp, 4);
 	}
+	in.ip[3] = sizeof(in.ip) + sizeof(in.igmp);
+	igmp_sum(in.igmp, sizeof(in.igmp));
 	memset(uip_buf, 0xa5, sizeof(uip_buf));
 	memcpy(uip_buf, &in, sizeof(in));
 	uip_len = sizeof(in);
@@ -201,6 +217,24 @@ static void check_forwarded_tagged(uint8_t port, const char *what)
 	CHECK(o->ethertype == tin.ethertype && !memcmp(o->ip, tin.ip, sizeof(tin.ip))
 	      && !memcmp(o->igmp, tin.igmp, sizeof(tin.igmp)), msg);
 }
+
+/* The handler on the frame as the checks below leave it: the IP length to the
+ * end of the frame and the IGMP checksum set again first (a check that edits
+ * the frame after build() needn't). (igmp_packet_handler)() takes it as it is */
+static uint8_t handle(void)
+{
+	unsigned ip = uip_buf[offsetof(struct wire_in, ethertype)] == 0x81 ? offsetof(struct wire_out, ip)
+									 : offsetof(struct wire_in, ip);
+	unsigned g = ip + ((uip_buf[ip] & 0x0f) << 2);
+
+	if (uip_len > g && uip_buf[ip + 9] == IGMP_PROTO) {
+		uip_buf[ip + 2] = (uip_len - ip) >> 8;
+		uip_buf[ip + 3] = uip_len - ip;
+		igmp_sum(&uip_buf[g], uip_len - g);
+	}
+	return (igmp_packet_handler)();
+}
+#define igmp_packet_handler() handle()
 
 static const uint8_t all_hosts[4] = {224, 0, 0, 1};
 static const uint8_t v3_reports[4] = {224, 0, 0, 22};
@@ -286,6 +320,26 @@ int main(int argc, char **argv)
 	      == HTONS(PMASK_9 & ~(PORT_BIT(5) | PORT_BIT(8))), "LAG: sent on a member with link");
 	link_up = 0x3ff;
 	lag_members[2] = 0;
+
+	/* A bad IGMP message is neither learned nor sent on, as on Linux */
+	build(2, grp, IGMP_V2_REPORT, grp);
+	uip_buf[offsetof(struct wire_in, igmp) + 3] ^= 1;
+	tbl_writes = 0;
+	CHECK((igmp_packet_handler)() == 1 && uip_len == 0 && tbl_writes == 0, "bad checksum: nothing learned, nothing sent");
+	build(2, grp, IGMP_V2_REPORT, grp);
+	uip_buf[offsetof(struct wire_in, ip) + 3] += 2;	/* the IP packet past the frame */
+	tbl_writes = 0;
+	CHECK((igmp_packet_handler)() == 1 && uip_len == 0 && tbl_writes == 0, "IP length past the frame: dropped");
+	build(2, grp, IGMP_V2_REPORT, grp);
+	uip_buf[offsetof(struct wire_in, ip) + 3] = sizeof(in.ip) + 6;	/* 6 bytes of IGMP */
+	tbl_writes = 0;
+	CHECK((igmp_packet_handler)() == 1 && uip_len == 0 && tbl_writes == 0, "IGMP shorter than 8 bytes: dropped");
+	build(2, grp, IGMP_V2_REPORT, grp);
+	uip_buf[offsetof(struct wire_in, ip) + 3] = sizeof(in.ip) + 8;	/* a v2 report and padding */
+	memset(&uip_buf[offsetof(struct wire_in, igmp) + 8], 0x5a, 8);
+	igmp_sum(&uip_buf[offsetof(struct wire_in, igmp)], 8);
+	tbl_writes = 0;
+	CHECK((igmp_packet_handler)() == 1 && uip_len && tbl_writes > 0, "padding after the IP packet: not summed");
 
 	build(8, all_hosts, 0x11, none);
 	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
@@ -476,6 +530,10 @@ int main(int argc, char **argv)
 	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
 	      == HTONS((PMASK_9 & ~PORT_BIT(2))), "igmp on: router ports forgotten, report flooded");
 	CHECK(lm_act == LOOKUP_MISS_FLOOD, "igmp on: unknown multicast flooded while no querier is known");
+	build(8, all_hosts, IGMP_QUERY, none);
+	uip_buf[offsetof(struct wire_in, igmp) + 3] ^= 1;
+	(igmp_packet_handler)();
+	CHECK(uip_len == 0 && lm_act == LOOKUP_MISS_FLOOD, "bad checksum: a query makes no querier port");
 	CHECK(lut == 0, "igmp on: groups not looked up while no querier is known");
 	build(6, all_hosts, IGMP_QUERY, none);
 	igmp_packet_handler();
