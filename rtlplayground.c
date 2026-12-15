@@ -1144,16 +1144,14 @@ void check_links(void)
 
 	__xdata uint8_t change_sds[2] = { SDS_OFF, SDS_OFF };
 
+	__xdata uint8_t linkbits[4];
+	static __xdata uint16_t link_up_last;
 	reg_read_m(RTL837X_REG_LINKS);
-	if (cmp_4(sfr_data, linkbits_last) || (linkbits_p89 != linkbits_last_p89)) {
-		print_string("\n<new link: ");
-		print_byte(linkbits_p89); print_byte(sfr_data[0]); print_byte(sfr_data[1]);
-		print_byte(sfr_data[2]); print_byte(sfr_data[3]);
-		print_string(", was ");
-		print_byte(linkbits_last_p89); print_byte(linkbits_last[0]); print_byte(linkbits_last[1]);
-		print_byte(linkbits_last[2]); print_byte(linkbits_last[3]);
-		print_string(">\n");
-
+	cpy_4(linkbits, sfr_data);
+	reg_read_m(RTL837X_REG_LINKS_STS);
+	uint16_t link_up = sfr_data[1] | ((uint16_t)sfr_data[2] << 8);
+	if (cmp_4(linkbits, linkbits_last) || linkbits_p89 != linkbits_last_p89 ||
+			link_up != link_up_last) {
 		for (uint8_t port = 0; port < CPU_LOGICAL_PORT; port++) {
 			// Skip unused ports
 			if (machine.log_to_phys_port[port] == NOP)
@@ -1162,7 +1160,7 @@ void check_links(void)
 			uint8_t old;
 			if (port < 8) {
 				uint8_t idx = port >> 1;
-				new = sfr_data[3-idx];
+				new = linkbits[3-idx];
 				old = linkbits_last[3-idx];
 			} else {
 				new = linkbits_p89;
@@ -1175,17 +1173,32 @@ void check_links(void)
 			new &= 0x0F;
 			old &= 0x0F;
 
-			uint8_t diff = new ^ old;
-			bool change = diff != 0;
-
-			if (change) {
+			uint16_t mask = (uint16_t)1 << port;
+			bool up = (link_up & mask) != 0;
+			if (((link_up ^ link_up_last) & mask) || (up && new != old)) {
+				print_string(up ? "\nevent=link_up port=" : "\nevent=link_down port=");
 				print_phys_port(port);
+				if (up) {
+					print_string(" speed_mbps=");
+					switch (new) {
+					case 0: print_string("10"); break;
+					case 1: print_string("100"); break;
+					case 2: print_string("1000"); break;
+					case 3: print_string("500"); break;
+					case 4: print_string("10000"); break;
+					case 5: print_string("2500"); break;
+					case 6: print_string("5000"); break;
+					default: print_string("unknown"); break;
+					}
+				}
+				write_char('\n');
+			}
+
+			if (new != old) {
 				if (port_to_sds_usage(port) == SDS_EPHY) {
-					print_string(" EPHY");
 					// RTL8221B need a SDS mode change for 2.5G-bit.
 					uint8_t sds = port == MAC_SDS1;
 					if (machine.sds_settings[sds].sds_settings_t.ephy.type == RTL8221B) {
-						print_string(" RTL8221B");
 						if (new == 0x05)
 							change_sds[sds] = SDS_2G5_SGMII;
 						else if (old == 0x05)
@@ -1193,14 +1206,10 @@ void check_links(void)
 					}
 				}
 
-				write_char(':');
-				print_byte(old);
-				write_char('>');
-				print_byte(new);
-				write_char('\n');
 			}
 		}
-		cpy_4(linkbits_last, sfr_data);
+		cpy_4(linkbits_last, linkbits);
+		link_up_last = link_up;
 		linkbits_last_p89 = linkbits_p89;
 
 		for (uint8_t sds = 0; sds < 2; sds++) {
