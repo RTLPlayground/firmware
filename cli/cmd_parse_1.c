@@ -243,11 +243,11 @@ void cmd_parse_help(void)
 	else if (cmd_compare(1, "stp")) {
 		print_string(
 			"stp [on|off|status|clear]\n"
-			"stp prio <0-15>\n"
-			"stp hello <1-10>\n"
-			"stp maxage <6-40>\n"
-			"stp fwd <4-30>\n"
-			"stp txhold <1-10>\n"
+			"stp priority <0-15>\n"
+			"stp hello-time <1-10>\n"
+			"stp max-age <6-40>\n"
+			"stp forward-delay <4-30>\n"
+			"stp transmit-hold <1-10>\n"
 			"stp version [rstp|stp]\n"
 			"stp pathcost [long|short]\n"
 			"stp bpdu [filter|flood]\n"

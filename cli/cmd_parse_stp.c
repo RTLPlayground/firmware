@@ -11,7 +11,7 @@ __xdata uint32_t stp_cli_cost;
 __xdata uint8_t  stp_cli_val;
 
 /*
- * TODO: ON REMOVAL OF THE BACK COMPAT HANDLERS
+ * ROB TODO: ON REMOVAL OF THE BACK COMPAT HANDLERS
  * we need to clean up the port etc from here
  * this should be only global STP settings, all
  * port/lag should be moved to be on port x stp-*
@@ -184,30 +184,30 @@ void cmd_parse_stp__(void) __banked __reentrant
 	}
 	stp_cli_val = atoi_results_u8;
 
-	if (cmd_compare(1, "prio")) {
+	if (cmd_compare(1, "prio") || cmd_compare(1, "priority")) {
 		if (stp_cli_val > 15)
 			goto err;
 		stp_prio = stp_cli_val << 4;	/* n * 4096, as the BPDU's high byte */
 		stp_prio_apply();
-	} else if (cmd_compare(1, "hello")) {
+	} else if (cmd_compare(1, "hello") || cmd_compare(1, "hello-time")) {
 		if (stp_cli_val < 1 || stp_cli_val > 10)
 			goto err;
 		if (save_cmd && !TIMES_OK(stp_cli_val, stp_maxage_s, stp_fwddelay_s))
 			goto times;
 		stp_hello_s = stp_cli_val;
-	} else if (cmd_compare(1, "maxage")) {
+	} else if (cmd_compare(1, "maxage") || cmd_compare(1, "max-age")) {
 		if (stp_cli_val < 6 || stp_cli_val > 40)
 			goto err;
 		if (save_cmd && !TIMES_OK(stp_hello_s, stp_cli_val, stp_fwddelay_s))
 			goto times;
 		stp_maxage_s = stp_cli_val;
-	} else if (cmd_compare(1, "fwd")) {
+	} else if (cmd_compare(1, "fwd") || cmd_compare(1, "forward-delay")) {
 		if (stp_cli_val < 4 || stp_cli_val > 30)
 			goto err;
 		if (save_cmd && !TIMES_OK(stp_hello_s, stp_maxage_s, stp_cli_val))
 			goto times;
 		stp_fwddelay_s = stp_cli_val;
-	} else if (cmd_compare(1, "txhold")) {
+	} else if (cmd_compare(1, "txhold") || cmd_compare(1, "transmit-hold")) {
 		if (stp_cli_val < 1 || stp_cli_val > 10)
 			goto err;
 		stp_txhold = stp_cli_val;
@@ -216,10 +216,10 @@ void cmd_parse_stp__(void) __banked __reentrant
 	}
 	return;
 times:
-	print_string("Error: needs 2*(fwd-1) >= maxage >= 2*(hello+1)\n");
+	print_string("Error: needs 2*(forward-delay - 1) >= max-age >= 2*(hello-time + 1)\n");
 	cmd_status = CMD_ERR_INVALID_ARGUMENT;
 	return;
 err:
 	cmd_status = CMD_ERR_INVALID_ARGUMENT;
-	print_string("Error: stp on|off|status|clear | prio <0-15> | hello <1-10> | maxage <6-40> | fwd <4-30> | txhold <1-10> | version rstp|stp | pathcost long|short | bpdu filter|flood | port <1-9>|lag <1-4> on|off|mcheck|edge|cost|prio|guard|filter ...\n");
+	print_string("Error: stp on|off|status|clear | priority <0-15> | hello-time <1-10> | max-age <6-40> | forward-delay <4-30> | transmit-hold <1-10> | version rstp|stp | pathcost long|short | bpdu filter|flood | port <1-9>|lag <1-4> on|off|mcheck|edge|cost|prio|guard|filter ...\n");
 }
