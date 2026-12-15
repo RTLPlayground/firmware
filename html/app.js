@@ -3143,7 +3143,11 @@ function applyPort(i) {
         }
         cmds.push("port " + p.port + " name" + (name ? " " + name : ""));
     }
-    cmds.push("port " + p.port + (en ? " up" : " down"));
+    if(en) {
+        cmds.push("port " + p.port + " speed " + spd);
+    } else {
+        cmds.push("port " + p.port +" down");
+    }
     if (mtu && mtu !== S.mtu[i]) {
         if (mtu < 64 || mtu > 16383) {
             toast(t("pt_mtu_err"), "err");
@@ -4867,6 +4871,7 @@ function syModeUi() {
         $(id).disabled = dhcp;
     });
 }
+
 $("sy-mode").addEventListener("change", syModeUi);
 $("sy-apply").addEventListener("click", function() {
     var dhcp = $("sy-mode").value === "dhcp",
@@ -4894,7 +4899,7 @@ $("sy-apply").addEventListener("click", function() {
     }
     var toDhcp = dhcp && S.info.ip_source !== "dhcp";
     var pfx = mask.split(".").reduce(function(n, o) {
-        return n + o.toString(2).replace(/0/g, "").length
+        return n + (o*1).toString(2).replace(/0/g, "").length
     }, 0);
     if (toDhcp) cmds.push("system dns server 0.0.0.0\nsystem ip dhcp");
     else if (!dhcp) cmds.push("system ip static " + ip + "/" + pfx + "\nsystem ip gateway " + gw + "\nsystem dns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
@@ -5274,7 +5279,7 @@ function writeConfig(txt, title, fromLog) {
             bytes = new Blob([v]).size,
             long = cfgLongLine(v);
         var unknown = v.split("\n").filter(function(l) {
-            return l.trim() && !isConfCmd(l.trim().replace(/\s+/g, " "))
+            return l.trim() && l.trim().charAt(0) != "#" && !isConfCmd(l.trim().replace(/\s+/g, " "))
         });
         info.textContent = t("cw_info", {
             n: bytes
@@ -5340,6 +5345,7 @@ $("saveBtn").addEventListener("click", function() {
             return l.trim().replace(/\s+/g, " ")
         }).filter(Boolean);
         var merged = mergeConf(cur, [r[1].replace(/\0[\s\S]*$/, "")]);
+        if(merged[0].charAt(0) != "#") merged.unshift("#v2");
         writeConfig(merged.join("\n"), t("cw_save_title"), true);
     }).catch(function(e) {
         toast(e.message || String(e), "err")
