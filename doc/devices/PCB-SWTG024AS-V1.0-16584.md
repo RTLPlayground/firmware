@@ -36,11 +36,13 @@ Managed version:
 
 ### Build target
 
-```
 Unmanaged version:
+```
 make MACHINE=ZX-SWTG024AS_UNMANAGED
+```
 
 Managed version:
+```
 make MACHINE=ZX-SWTG024AS_MANAGED
 ```
 
