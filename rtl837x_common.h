@@ -8,7 +8,19 @@
 
 #define SYS_TICK_HZ CLOCK_CONF_SECOND
 
+#include "machine.h"
+
+#if MACHINE_CHIPSET == RTL8367
+#define CPU_LOGICAL_PORT        7
+#elif MACHINE_CHIPSET == RTL8370
+#define CPU_LOGICAL_PORT        10
+#else
 #define CPU_LOGICAL_PORT        9
+#endif
+#if SOC_FAMILY == RTL836X
+#define RTL8367_FRONT_PORT_MASK ((uint16_t)((1U << (MACHINE_MAX_PORT + 1)) - 1U))
+extern __xdata uint32_t rtl8367_uptime_secs;
+#endif
 #define CPU_PHYSICAL_PORT       0
 #define MAC_ADDR_LEN    6
 #define PORT_BIT(p)     ((uint16_t)1 << (p))

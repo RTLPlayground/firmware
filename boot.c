@@ -89,6 +89,40 @@ void early_boot_handle_button(void) __banked
 
 void nic_setup(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	/* Real RTL8367S NIC reset, ring & CPU port setup verified from TL-SG105E v5 dump */
+	REG_SET(0x1322, 0x0020);
+	REG_SET(0x1322, 0x0000);
+	REG_SET(0x130c, 0x1470);
+	REG_SET(0x1a0f, 0x0080);
+	REG_SET(0x1a46, 0x00ff); /* RX ring size low (0x02ff = 0x1800 bytes) */
+	REG_SET(0x1a47, 0x0002); /* RX ring size high */
+	REG_SET(0x1a44, 0x00fe); /* TX ring size low (0x03fe = 0x1000 bytes) */
+	REG_SET(0x1a45, 0x0003); /* TX ring size high */
+	REG_SET(0x1a48, 0x0004);
+	REG_SET(0x1a17, 0x0000);
+	REG_SET(0x1a5c, 0x0001);
+	REG_SET(0x1a16, 0x0001); /* Enable NIC TX */
+	REG_SET(0x1a15, 0x0003); /* Enable NIC RX */
+	REG_SET(0x1a17, 0x0010);
+	/* Program switch MAC into ASIC SWITCH_MAC0..2 */
+	REG_SET(RTL8367_REG_SWITCH_MAC0 + 0, ((uint16_t)uip_ethaddr.addr[4] << 8) | uip_ethaddr.addr[5]);
+	REG_SET(RTL8367_REG_SWITCH_MAC0 + 1, ((uint16_t)uip_ethaddr.addr[2] << 8) | uip_ethaddr.addr[3]);
+	REG_SET(RTL8367_REG_SWITCH_MAC0 + 2, ((uint16_t)uip_ethaddr.addr[0] << 8) | uip_ethaddr.addr[1]);
+	REG_SET(0x1219, (uint16_t)1 << CPU_LOGICAL_PORT); /* CPU port mask */
+	REG_SET(RTL8367_REG_CPU_CTRL, 0x00b9); /* Enable CPU port + 0x8899 tag */
+	/* Static L2 LUT entry for switch MAC -> CPU port (IVL=1, VID=1, age=3, w5.nosalearn=1) */
+	REG_SET(RTL8367_REG_TBL_WR0 + 0, ((uint16_t)uip_ethaddr.addr[4] << 8) | uip_ethaddr.addr[5]);
+	REG_SET(RTL8367_REG_TBL_WR0 + 1, ((uint16_t)uip_ethaddr.addr[2] << 8) | uip_ethaddr.addr[3]);
+	REG_SET(RTL8367_REG_TBL_WR0 + 2, ((uint16_t)uip_ethaddr.addr[0] << 8) | uip_ethaddr.addr[1]);
+	REG_SET(RTL8367_REG_TBL_WR0 + 3, 0x2001 | ((CPU_LOGICAL_PORT & 8) ? 0x8000 : 0)); /* IVL=1, VID=1 */
+	REG_SET(RTL8367_REG_TBL_WR0 + 4, 0x3000 | ((uint16_t)(CPU_LOGICAL_PORT & 7) << 8)); /* age=3 | SPA */
+	REG_SET(RTL8367_REG_TBL_WR0 + 5, 0x0020); /* nosalearn=1 (static, prevents SA overwrite/aging) */
+	REG_SET(RTL8367_REG_TBL_CTRL, 0x000c); /* write L2 LUT */
+	tx_seq = 0;
+	REG_SET(RTL837X_NIC_INT_MSK, NIC_INT_RXIE);
+	return;
+#else
 	// Enable NIC
 	// r6040:00000100 R6040-00001100
 	reg_bit_set(RTL837X_REG_HW_CONF, 0xc);
@@ -135,12 +169,18 @@ void nic_setup(void) __banked
 	// Sequence number of TX packets
 	tx_seq = 0;
 	REG_SET(RTL837X_NIC_INT_MSK, NIC_INT_RXIE);
+#endif
 }
-
-
 
 void rtl8373_revision(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL8367_REG_MAGIC_ID, 0x0249);
+	reg_read_m(RTL8367_REG_CHIP_VER);
+	REG_SET(RTL8367_REG_MAGIC_ID, 0x0000);
+	print_string("CPU revision: "); print_byte(sfr_data[2]); print_byte(sfr_data[3]); write_char('\n');
+	return;
+#else
 	reg_read_m(RTL837X_REG_CHIP_INFO);
 	sfr_mask_data(2, 0x0a, 0x0a); 	// Enable reading version
 	reg_write_m(RTL837X_REG_CHIP_INFO);
@@ -150,6 +190,7 @@ void rtl8373_revision(void) __banked
 	print_string("CPU revision: "); print_byte(sfr_data[2]); print_byte(sfr_data[2]); write_char('\n');
 	sfr_mask_data(2, 0x0a, 0x00); 	// Enable reading version
 	reg_write_m(RTL837X_REG_CHIP_INFO);
+#endif
 }
 
 

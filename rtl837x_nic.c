@@ -48,7 +48,11 @@ bool nic_rx_header(uint16_t ring_ptr) __reentrant
 
 bool nic_rx_packet(__xdata uint8_t *buffer, uint16_t ring_ptr) __reentrant
 {
+#if SOC_FAMILY == RTL836X
+	uint16_t len = ((uint16_t)rx_headers[6] << 8) | rx_headers[7];
+#else
 	uint16_t len = ((uint16_t)rx_headers[5] << 8) | rx_headers[4];
+#endif
 
 	if (!len || len > UIP_CONF_BUFFER_SIZE)
 		return false;

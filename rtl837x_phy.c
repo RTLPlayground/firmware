@@ -368,6 +368,29 @@ void phy_set_speed(void) __banked
 	if (v & 0x0800)
 		phy_write(phy_settings.port, PHY_MMD31, 0xa610, v & 0xf7ff);
 
+#if SOC_FAMILY == RTL836X
+	if (phy_settings.speed == PHY_SPEED_AUTO) {
+		phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, 0x01e1);
+		phy_modify(phy_settings.port, PHY_MMD31, PHY_MMD31_GBCR, 0x0000, 0x0200);
+	} else if (phy_settings.speed == PHY_SPEED_10M) {
+		uint16_t adv10 = (phy_settings.duplex == PHY_DUPLEX_HALF) ? 0x0021
+			: (phy_settings.duplex == PHY_DUPLEX_FULL) ? 0x0041 : 0x0061;
+		phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, adv10);
+		phy_modify(phy_settings.port, PHY_MMD31, PHY_MMD31_GBCR, 0x0200, 0x0000);
+	} else if (phy_settings.speed == PHY_SPEED_100M) {
+		uint16_t adv100 = (phy_settings.duplex == PHY_DUPLEX_HALF) ? 0x0081
+			: (phy_settings.duplex == PHY_DUPLEX_FULL) ? 0x0101 : 0x0181;
+		phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, adv100);
+		phy_modify(phy_settings.port, PHY_MMD31, PHY_MMD31_GBCR, 0x0200, 0x0000);
+	} else if (phy_settings.speed == PHY_SPEED_1G) {
+		phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, 0x0001);
+		phy_modify(phy_settings.port, PHY_MMD31, PHY_MMD31_GBCR, 0x0000, 0x0200);
+	} else {
+		return;
+	}
+	phy_write(phy_settings.port, PHY_MMD31, 0xa400, 0x1340); /* AN enable + restart AN */
+	return;
+#else
 	if (phy_settings.speed == PHY_SPEED_AUTO) {
 			// AN Advertisement Register (MMD 7.0x0010)
 			// bits 0-4: 0x1 (802.3 supported), Extended Next Page format used
@@ -436,6 +459,7 @@ void phy_set_speed(void) __banked
 		}
 		phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_CTRL, 0x3000);	// Enable AN
 	}
+#endif
 }
 
 
@@ -450,6 +474,23 @@ void phy_set_duplex(void) __banked
 		print_string(" to half duplex");
 	write_char('\n');
 
+#if SOC_FAMILY == RTL836X
+	phy_read(phy_settings.port, PHY_MMD31, 0xa400);
+	v = SFR_DATA_U16;
+	if (!(v & 0x1000)) {
+		phy_write(phy_settings.port, PHY_MMD31, 0xa400, phy_settings.duplex ? (v | 0x0100) : (v & 0xfeff));
+		return;
+	}
+	phy_read(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV);
+	v = SFR_DATA_U16;
+	if (v & 0x0060)
+		v = (v & ~0x0060) | (phy_settings.duplex ? 0x0040 : 0x0020);
+	if (v & 0x0180)
+		v = (v & ~0x0180) | (phy_settings.duplex ? 0x0100 : 0x0080);
+	phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, v);
+	phy_write(phy_settings.port, PHY_MMD31, 0xa400, 0x1340);
+	return;
+#else
 	phy_read(phy_settings.port, PHY_MMD_AN, PHY_ANEG_CTRL);
 	v = SFR_DATA_U16;	
 	if (!(v & 0x1000)) { // AN disabled, we are in forced mode
@@ -480,6 +521,7 @@ void phy_set_duplex(void) __banked
 	}
 	// Restart AN
 	phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_CTRL, 0x3000);
+#endif
 }
 
 
@@ -489,6 +531,34 @@ void phy_show(uint8_t port) __banked
 
 	// The actual PHY speed is in a Realtek propriatary register
 	print_string("\nLink speed: ");
+#if SOC_FAMILY == RTL836X
+	reg_read_m(RTL8367_REG_PORT0_STATUS + port);
+	v = SFR_DATA_U16;
+	if (!(v & RTL8367_PORT_LINK_BIT)) {
+		print_string("Down");
+	} else {
+		uint8_t sp = v & 0x03;
+		print_string(sp == 0 ? "10M" : sp == 1 ? "100M" : "1000M");
+		print_string((v & 0x04) ? " full duplex" : " half duplex");
+	}
+	phy_read(port, PHY_MMD31, 0xa400);
+	v = SFR_DATA_U16;
+	if (!(v & 0x1000)) {
+		print_string("\nForced: BMCR="); print_short(v); write_char('\n');
+	} else {
+		print_string("\nAN enabled, advertising:");
+		phy_read(port, PHY_MMD_AN, PHY_ANEG_ADV);
+		v = SFR_DATA_U16;
+		if (v & 0x0020) print_string(" 10Base-Half");
+		if (v & 0x0040) print_string(" 10Base-Full");
+		if (v & 0x0080) print_string(" 100Base-Half");
+		if (v & 0x0100) print_string(" 100Base-Full");
+		phy_read(port, PHY_MMD31, PHY_MMD31_GBCR);
+		if (SFR_DATA_U16 & 0x0200) print_string(" 1000Base-Full");
+		write_char('\n');
+	}
+	return;
+#else
 	phy_read(port, PHY_MMD31, PHY_MMD31_PHYSR);
 	v = SFR_DATA_U16;
 	switch(((v & 0x0600) >> 7) | ((v & 0x0030) >> 4)) {
@@ -622,6 +692,7 @@ void phy_show(uint8_t port) __banked
 	if (v & 0x0800)
 		print_string(" 10GBase-Full");
 	write_char('\n');
+#endif
 }
 
 

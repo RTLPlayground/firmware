@@ -1,6 +1,8 @@
 #ifndef _RTL837X_REGS_H_
 #define _RTL837X_REGS_H_
 
+#include "machine.h"
+
 #define RTL837X_REG_CHIP_ID		0x0004
 #define RTL837X_REG_CHIP_INFO		0x000c
 #define RTL837X_REG_CHIP_UUID		0x0010
@@ -146,6 +148,72 @@
 /*
  * NIC Related registers
  */
+#if SOC_FAMILY == RTL836X
+#define RTL8367_REG_PORT0_MISC_CFG	0x000E
+#define RTL8367_REG_IGBW_BASE		0x000F
+#define RTL8367_REG_EGBW_BASE		0x038C
+#define RTL8367_REG_TBL_CTRL		0x0500
+#define RTL8367_REG_TBL_ADDR		0x0501
+#define RTL8367_REG_TBL_STATUS		0x0502
+#define RTL8367_REG_TBL_WR0		0x0510
+#define RTL8367_REG_TBL_RD0		0x0520
+#define RTL8367_REG_VLAN_PVID0		0x0700
+#define RTL8367_REG_VLAN_MCFG_BASE	0x0728
+#define RTL8367_REG_VLAN_CTRL		0x07A8
+#define RTL8367_REG_VLAN_INGRESS	0x07A9
+#define RTL8367_REG_VLAN_AFT0		0x07AA
+#define RTL8367_REG_RMA_LLDP		0x0832
+#define RTL8367_REG_RMA_LLDP_EN		0x0833
+#define RTL8367_REG_MAX_LEN_CTRL	0x0884
+#define RTL8367_REG_UNKN_MC_FLOOD	0x0891
+#define RTL8367_REG_PORT_ISO_BASE	0x08A2
+#define RTL8367_REG_TRUNK_CTRL		0x08CF
+#define RTL8367_REG_TRUNK_GROUP_MASK	0x08D0
+#define RTL8367_REG_L2_FLUSH_CTRL2	0x0A36
+#define RTL8367_REG_STORM_EN_BASE	0x0A40
+#define RTL8367_REG_STORM_MSEL_BASE	0x0A44
+#define RTL8367_REG_MIB_CNT0		0x1000
+#define RTL8367_REG_MIB_ADDR		0x1004
+#define RTL8367_REG_MIB_CTRL0		0x1005
+#define RTL8367_REG_SWC0		0x1200
+#define RTL8367_REG_SWITCH_MAC0		0x1209
+#define RTL8367_REG_CPU_CTRL		0x121A
+#define RTL8367_REG_MIRROR_CTRL		0x121C
+#define RTL8367_REG_MIRROR_SRC_MASK	0x12FB
+#define RTL8367_REG_CHIP_ID		0x1300
+#define RTL8367_REG_CHIP_VER		0x1301
+#define RTL8367_REG_CHIP_RESET		0x1322
+#define RTL8367_REG_PORT0_STATUS	0x1352
+#define RTL8367_REG_MAGIC_ID		0x13C2
+#define RTL8367_REG_STORM_METER_BASE	0x1400
+#define RTL8367_REG_RLDP_CTRL0		0x18E0
+#define RTL8367_REG_RLDP_PERIOD_LOOP	0x18E2
+#define RTL8367_REG_RLDP_PERIOD_CHK	0x18E3
+#define RTL8367_REG_RLDP_TX_PMSK	0x18E4
+#define RTL8367_REG_IGMP_PORT0_CTRL	0x1C05
+#define RTL8367_REG_GPHY_OCP_PREFIX	0x1D15
+#define RTL8367_PORT_LINK_BIT		0x0010
+
+#define RTL837X_NIC_RX_LAST_SLOT	0x02ff
+#define RTL837X_NIC_RX_RING_BYTES	((RTL837X_NIC_RX_LAST_SLOT + 1U) * 8U)
+#define RTL837X_REG_NIC_RXCMD		0x1a0c
+#define RTL837X_REG_NIC_TXCMD		0x1a0d
+#define RTL837X_REG_NIC_RX_BUFF_DATA	0x1a04
+#define RTL837X_NIC_INT_STS		0x1a0e
+#define RTL837X_NIC_INT_MSK		0x1a0f
+#define NIC_INT_RXIS			0x80
+#define NIC_INT_RXIE			0x80
+#define RTL837X_REG_CPU_RX_CURR_PKT	0x1a50
+#define RTL837X_REG_NIC_TX_CURR_PKT	0x1a56
+#define RTL837X_REG_CPU_TX_CURR_PKT	0x1a52
+#define RTL837X_REG_NIC_BUFFSIZE_TX	0x1a08
+#define RTL837X_REG_NIC_RXBUFF_RX	0x1a04
+#define RTL837X_REG_RX_CTRL		0x1a0c
+#define RTL837X_REG_TX_CTRL		0x1a0d
+#define RTL837X_REG_CPU_TAG		0x121a
+#define RTL837X_REG_CPU_TAG_AWARE_PMASK	0x121a
+#define RTL837X_REG_MAC_FORCE_MODE	0x1310
+#else
 #define RTL837X_REG_NIC_BUFFSIZE_TX	0x7844
 #define RTL837X_REG_NIC_RXBUFF_RX	0x7848
 /* RX ring: inclusive final eight-byte slot, as programmed by nic_setup(). */
@@ -166,6 +234,7 @@
 #define RTL837X_REG_CPU_TAG		0x6720
 #define RTL837X_REG_CPU_TAG_AWARE_PMASK	0x603C
 #define RTL837X_REG_MAC_FORCE_MODE	0x6344
+#endif
 
 /* Flags in byte 1 of the RX frame descriptor */
 #define RX_TAG_L4_CSUM_BAD		0x04
@@ -302,7 +371,11 @@
 #define RTL837X_ISR_SW_INT_MODE		0x5f84
 #define RTL837X_ISR_INT_PORT_LINK_CHG	0x5f88
 #define RTL837X_RMA_CONF		0x4f1c
+#if SOC_FAMILY == RTL836X
+#define RTL837X_MSTP_STATES		0x0a00
+#else
 #define RTL837X_MSTP_STATES		0x5310
+#endif
 #define RTL837X_REG_LED_RLDP_1		0x65F8
 #define RTL837X_REG_LED_RLDP_2		0x65FC
 #define RTL837X_REG_LED_RLDP_3		0x6600
@@ -374,6 +447,13 @@
 	write_char('R'); print_byte(((uint16_t)(r)) >> 8); print_byte(((uint16_t)(r)) & 0xff); write_char('-'); print_byte(v24); print_byte(v16); print_byte(v8); print_byte(v0); write_char(' '); \
 } while (0)
 #else
+#if SOC_FAMILY == RTL836X
+#define REG_SET(r, v) do { \
+	SFR_DATA_24 = (((uint16_t)(v)) >> 8) & 0xff; \
+	SFR_DATA_16 = ((uint16_t)(v)) & 0xff; \
+	reg_write(r); \
+} while (0)
+#else
 #define REG_SET(r, v) do { \
 	SFR_DATA_24 = (((uint32_t)v) >> 24) & 0xff; \
 	SFR_DATA_16 = (((uint32_t)v) >> 16) & 0xff; \
@@ -381,6 +461,7 @@
 	SFR_DATA_0 = (v) & 0xff; \
 	reg_write(r); \
 } while (0)
+#endif
 
 #define	REG_WRITE(r, v24, v16, v8, v0) do { \
 	SFR_DATA_24 = (v24); \

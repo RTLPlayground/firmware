@@ -88,6 +88,71 @@ void static tm_init(void)
 
 void rtl837x_init(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	print_string("\nrtl8367s_init called\n");
+	/* Real hardware init sequence verified from TL-SG105E v5 (PCB 2030500978) dump.
+	 * Note: 0x13C2 (MAGIC_ID) must stay 0x0000 here so 0x13xx writes hit normal regs! */
+	REG_SET(RTL8367_REG_MAGIC_ID, 0x0000);
+	REG_SET(0x13c4, 0x1076);
+	REG_SET(0x13eb, 0x15bb);
+	REG_SET(0x1303, 0x06d6);
+	REG_SET(0x1304, 0x0700);
+	REG_SET(0x13e2, 0x003f);
+	REG_SET(0x13f9, 0x0090);
+	REG_SET(0x121e, 0x03ca);
+	REG_SET(0x1233, 0x0352);
+	REG_SET(0x1237, 0x00a0);
+	REG_SET(0x123a, 0x0030);
+	REG_SET(0x1239, 0x0084);
+	REG_SET(0x1349, 0x001f);
+	REG_SET(0x122b, 0x4000);
+	REG_SET(0x1305, 0xc000);
+	REG_SET(0x1200, 0x7fcb); /* SWC0: 16KB max len + default switching/L2 learn bits */
+	REG_SET(0x0884, 0x0003);
+	REG_SET(0x08c8, 0x00c0);
+	REG_SET(0x0a30, 0x020e); /* LUT_CFG: aging + hash lookup enabled */
+	for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++)
+		REG_SET(0x0a20 + p, 0x0840); /* Enable full 2K L2 learning per port */
+	REG_SET(0x0a20 + CPU_LOGICAL_PORT, 0x0840);
+	REG_SET(0x0a28, 0x0840); /* System-wide L2 learn limit */
+	REG_SET(0x0800, 0x0080);
+	REG_SET(0x0802, 0x0000);
+	REG_SET(0x1207, 0x0000);
+	for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++)
+		REG_SET(0x08a2 + p, 0x07ff);
+	REG_SET(0x08a2 + CPU_LOGICAL_PORT, 0x07ff);
+	REG_SET(0x0890, 0x009f);
+	REG_SET(0x0891, 0x009f);
+	REG_SET(0x0892, 0x009f);
+	REG_SET(0x0a00, 0xffff); /* MSTI0 ports 0..7 = FORWARDING */
+	REG_SET(0x0a01, 0x003f);
+	REG_SET(0x0a40, 0x0000); /* Storm control disabled at boot */
+	REG_SET(0x0a41, 0x0000);
+	REG_SET(0x0a42, 0x0000);
+	REG_SET(0x0a43, 0x0000);
+	REG_SET(0x1c00, 0x0000); /* Hardware IGMP snooping off */
+	for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++)
+		REG_SET(0x1c05 + p, 0x7d55); /* Preserve HW bits [14:10] (bit 10 gates IP MC); flood IGMP/MLD */
+	REG_SET(0x1d32, 0x0006);
+	REG_SET(0x130c, 0x1470);
+	REG_SET(0x130f, 0x0020);
+	/* Power up all 5 internal GPHYs (AN + Restart AN + 1000M/FD, PowerDown=0) */
+	for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+		phy_write(p, 31, 0xa408, 0x01e1);
+		phy_write(p, 31, 0xa412, 0x0200);
+		phy_write(p, 31, 0xa400, 0x1340);
+	}
+	/* TL-SG105E v5 link/activity LED setup */
+	REG_SET(0x1b00, 0x1472);
+	REG_SET(0x1b03, 0x0069);
+	REG_SET(0x1b24, 0xffff);
+	REG_SET(0x1b25, 0xffff);
+	REG_SET(0x1b08, 0x0000);
+	REG_SET(0x1b0a, 0x0000);
+	REG_SET(0x1b0c, 0x0000);
+	print_string("rtl8367s_init done\n");
+	return;
+#else
 	tm_init();
 
 	print_string("\nrtl837x_init called\n");
@@ -225,4 +290,5 @@ void rtl837x_init(void) __banked
 	reg_write_m(SMI_GLB_CTRL);
 
 	print_string("\nrtl837x_init done\n");
+#endif
 }
