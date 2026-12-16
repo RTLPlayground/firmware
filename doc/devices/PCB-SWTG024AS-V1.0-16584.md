@@ -1,6 +1,6 @@
 # PCB-SWTG024AS-V1.0-16584
 
-Documentation for the unmanaged 4 + 2 switch sold as `ZX-SWTG024AS`. The PCB is
+Documentation for the unmanaged (and managed) 4 + 2 switch sold as `ZX-SWTG024AS`. The PCB is
 silkscreened `PCB-SWTG024AS-V1.0-16584`, with `2023-09-13` below it.
 
 ### Brands
@@ -8,24 +8,40 @@ silkscreened `PCB-SWTG024AS-V1.0-16584`, with `2023-09-13` below it.
 | Brand | Type | Managed | PCB | Flash | Chip RTL |
 |-------|------|---------|-----|-------|----------|
 | ZX | ZX-SWTG024AS | No | PCB-SWTG024AS-V1.0-16584 | 4 Mbit / 512 KB stock | 8372 |
+| ZX | ZX-SWTG024AS | Yes | PCB-SWTG024AS-V1.0-16584 | 2MB (FM25Q16A) stock | 8372 |
 
 ### What works
 
+All versions:
 - all four 2.5GBASE-T RJ45 ports at 10/100/1000/2500 Mbps
 - both SFP+ cages with 1G/2.5G/10G modules
 - per-port LEDs
 - Web UI, VLAN, configuration save and reboot
 
+Managed version:
+- SYS LED
+- Reset button
+- MAC Address offset: 0x1FC000
+
 ### Not verified
 
+Unmanaged version:
 - a 512 KB flash leaves no room for a staged update, so the unit documented here
   has a 4 MB part fitted by the submitter; web updates work on that one
 - the reset button footprint is unpopulated, `reset_pin` is `GPIO_NA`
 
+Managed version:
+- The flash memory (2 MB) is large enough to store the software
+- the reset button work on the pin: `GPIO_54`
+
 ### Build target
 
 ```
-make MACHINE=ZX-SWTG024AS
+Unmanaged version:
+make MACHINE=ZX-SWTG024AS_UNMANAGED
+
+Managed version:
+make MACHINE=ZX-SWTG024AS_MANAGED
 ```
 
 ### Ports
@@ -47,9 +63,14 @@ green lamp covering 1G, 2.5G and 10G.
 
 ### Flash
 
+Unmanaged version:
 The board has no factory MAC: this is an unmanaged device and the stock firmware
 stores none, so `mac_flash_offset` is left at `0` and the address is derived from
 the chip UUID (locally administered, `06:` prefix), stable per unit.
+
+Managed version:
+The board has a factory-set MAC address:  so `mac_flash_offset` is set to `0x1FC000`
+The factory MAC address looks like: 1C:2A:A3:XX:XX:XX 
 
 ### PCB overview
 
