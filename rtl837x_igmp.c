@@ -129,6 +129,14 @@ static void igmp_filter(void)
 
 void igmp_setup(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	igmpEnabled = 0;
+	igmp_rports = 0;
+	REG_SET(RTL8367_REG_UNKN_MC_FLOOD, 0x07ff); /* Unknown MC flood mask: all ports */
+	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++)
+		REG_SET(RTL8367_REG_IGMP_PORT0_CTRL + i, 0x7d55); /* Preserve HW bits [14:10] + flood IGMPv1/v2/v3 & MLDv1/v2 */
+	return;
+#else
 	uint8_t i;
 	print_string("igmp_setup called\n");
 	igmpEnabled = 0;
@@ -176,6 +184,7 @@ void igmp_setup(void) __banked
 		REG_WRITE(RTL837X_IGMP_ROUTER_PORT, PMASK_6 >> 8, PMASK_6 & 0xff, sfr_data[1], sfr_data[0]);
 	}
 */
+#endif
 }
 
 
@@ -184,6 +193,11 @@ void igmp_enable(void) __banked
 	print_string("igmp_enable called\n");
 	igmpEnabled = 1;
 	igmp_rports = 0;
+#if SOC_FAMILY == RTL836X
+	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++)
+		REG_SET(RTL8367_REG_IGMP_PORT0_CTRL + i, 0x7eaa); /* Preserve HW bits [14:10] + trap IGMPv1/v2/v3 & MLDv1/v2 to CPU */
+	return;
+#else
 	// Configure trapping of unhandled IGMP protocol packets to CPU
 	REG_SET(RTL837X_IGMP_TRAP_CFG, IGMP_CPU_PORT | IGMP_TRAP_PRIORITY);
 
@@ -194,6 +208,7 @@ void igmp_enable(void) __banked
 	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
 		REG_SET(RTL837X_IGMP_PORT_CFG + (i << 2), IGMP_MAX_GROUP | IGMP_PROTOCOL_ENABLE | IGMP_TRAP);
 	}
+#endif
 }
 
 
@@ -246,6 +261,10 @@ void entry_to_l2mc(void)
 
 static void igmp_learn(void)
 {
+#if SOC_FAMILY == RTL836X
+	/* RTL8367S L2/IP multicast LUT insertion is not yet implemented. */
+	return;
+#else
 #ifdef DEBUG
 	print_string("IGMP join "); print_byte(igmp_join); write_char('\n');
 #endif
@@ -395,6 +414,7 @@ static void igmp_learn(void)
 	print_sfr_data();
 #endif
 	return;
+#endif
 }
 
 static void igmp_snoop(void)

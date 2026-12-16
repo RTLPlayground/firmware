@@ -447,6 +447,18 @@ static uint8_t stp_first(uint16_t mask) __reentrant
 static void stp_state_set(uint8_t port, uint8_t state) __reentrant
 {
 	stp_ss_mask = stp_members(port);
+#if SOC_FAMILY == RTL836X
+	reg_read_m(RTL837X_MSTP_STATES);
+	stp_scratch16 = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	for (stp_ss_i = 0; stp_ss_i <= MACHINE_MAX_PORT; stp_ss_i++) {
+		if (!((stp_ss_mask >> stp_ss_i) & 1))
+			continue;
+		stp_scratch16 &= ~((uint16_t)0x3 << (stp_ss_i << 1));
+		stp_scratch16 |= (uint16_t)(state & 0x3) << (stp_ss_i << 1);
+	}
+	stp_scratch16 |= 0xc000; /* keep CPU port 7 forwarding */
+	REG_SET(RTL837X_MSTP_STATES, stp_scratch16);
+#else
 	reg_read_m(RTL837X_MSTP_STATES);
 	for (stp_ss_i = 0; stp_ss_i < STP_PORTS; stp_ss_i++) {
 		if (!((stp_ss_mask >> stp_ss_i) & 1))
@@ -456,6 +468,7 @@ static void stp_state_set(uint8_t port, uint8_t state) __reentrant
 		sfr_data[stp_scratch] |= (uint8_t)(state << ((stp_ss_i << 1) & 0x7));
 	}
 	reg_write_m(RTL837X_MSTP_STATES);
+#endif
 }
 
 
@@ -463,8 +476,13 @@ static uint8_t stp_state_get(uint8_t port) __reentrant
 {
 	if (stp_first(stp_members(port)) == 0xff)
 		return STP_DISABLED;
+#if SOC_FAMILY == RTL836X
+	reg_read_m(RTL837X_MSTP_STATES);
+	return ((((uint16_t)sfr_data[2] << 8) | sfr_data[3]) >> (stp_ss_i << 1)) & 0x3;
+#else
 	reg_read_m(RTL837X_MSTP_STATES);
 	return (sfr_data[3 - (stp_ss_i >> 2)] >> ((stp_ss_i << 1) & 0x7)) & 0b11;
+#endif
 }
 
 
@@ -1125,8 +1143,17 @@ void stp_lag_map(void) __banked
 
 static void stp_links_read(void) __reentrant
 {
+#if SOC_FAMILY == RTL836X
+	stp_link_phys = 0;
+	for (stp_k = MACHINE_MIN_PORT; stp_k <= MACHINE_MAX_PORT; stp_k++) {
+		reg_read_m(RTL8367_REG_PORT0_STATUS + stp_k);
+		if (sfr_data[3] & RTL8367_PORT_LINK_BIT)
+			stp_link_phys |= (uint16_t)1 << stp_k;
+	}
+#else
 	reg_read_m(RTL837X_REG_LINKS_STS);
 	stp_link_phys = (uint16_t)sfr_data[1] | ((uint16_t)sfr_data[2] << 8);
+#endif
 	stp_link_now = 0;
 	for (stp_k = 0; stp_k < STP_ENTITIES; stp_k++) {
 		if (!stp_ent_active(stp_k) || stp_first(stp_members(stp_k) & stp_link_phys) == 0xff)
@@ -1197,6 +1224,12 @@ void stp_timers(void) __banked
 		 * yet losing a link is the most ordinary topology change there is.
 		 * Once per second is soon enough, and it keeps register reads out
 		 * of the 50 Hz tick. */
+#if SOC_FAMILY == RTL836X
+		for (stp_i = MACHINE_MIN_PORT; stp_i <= MACHINE_MAX_PORT; stp_i++) {
+			reg_read_m(RTL8367_REG_PORT0_STATUS + stp_i);
+			stp_pspeed[stp_i] = sfr_data[3] & 0x03;
+		}
+#else
 		reg_read_m(RTL837X_REG_LINKS);
 		for (stp_i = MACHINE_MIN_PORT; stp_i <= MACHINE_MAX_PORT; stp_i++) {
 			if (stp_i == 8)
@@ -1205,6 +1238,7 @@ void stp_timers(void) __banked
 				? (sfr_data[3 - ((stp_i & 7) >> 1)] >> 4)
 				: (sfr_data[3 - ((stp_i & 7) >> 1)] & 0xf);
 		}
+#endif
 		stp_lag_map();
 		stp_links_read();
 		if (stp_map_changed) {
@@ -1464,9 +1498,13 @@ void stp_setup(void) __banked
 	stp_synced_root = 0xff;
 	stp_backup = 0;
 	stp_alt_agreed = 0;
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL837X_MSTP_STATES, 0xc000); /* keep CPU port 7 forwarding */
+#else
 	sfr_data[0] = sfr_data[1] = sfr_data[2] = sfr_data[3] = 0;
 	sfr_data[1] |= 0x0c; // Do not block the CPU port (bits 3:2 of byte 1 = port 9)
 	reg_write_m(RTL837X_MSTP_STATES);
+#endif
 	stp_lag_map();
 	stp_links_read();
 	stp_link_prev = stp_link_now;
@@ -1482,6 +1520,14 @@ void stp_setup(void) __banked
 
 void stp_off(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	for (stp_i = 0; stp_i < STP_ENTITIES; stp_i++) {
+		stp_pflags[stp_i] &= ~(STP_PF_OPEREDGE | STP_PF_TRIPPED);
+		stp_loop_held[stp_i] = 0;
+		port_timers[stp_i] = 0;
+	}
+	REG_SET(RTL837X_MSTP_STATES, 0xffff);
+#else
 	sfr_data[0] = sfr_data[1] = sfr_data[2] = sfr_data[3] = 0;
 	for (stp_i = MACHINE_MIN_PORT; stp_i <= MACHINE_MAX_PORT; stp_i++)
 		sfr_data[3 - (stp_i >> 2)] |= (uint8_t)(STP_FORWARDING << ((stp_i << 1) & 0x7));
@@ -1492,6 +1538,7 @@ void stp_off(void) __banked
 	}
 	sfr_data[1] |= 0x0c; // Do not block the CPU port (bits 3:2 of byte 1 = port 9)
 	reg_write_m(RTL837X_MSTP_STATES);
+#endif
 
 	if (stp_bpdu_filter) {
 		stp_fdb_update(PMASK_CPU);

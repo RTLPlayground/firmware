@@ -41,8 +41,18 @@ void lldp_init(void) __banked
 
 static uint16_t lldp_links(void) __reentrant
 {
+#if SOC_FAMILY == RTL836X
+    uint16_t mask = 0;
+    for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+        reg_read_m(RTL8367_REG_PORT0_STATUS + p);
+        if (sfr_data[3] & RTL8367_PORT_LINK_BIT)
+            mask |= ((uint16_t)1 << p);
+    }
+    return mask;
+#else
     reg_read_m(RTL837X_REG_LINKS_STS);
     return ((uint16_t)sfr_data[2] << 8) | sfr_data[1];
+#endif
 }
 
 void lldp_tick(void) __banked
@@ -295,6 +305,33 @@ static __xdata uint8_t *lldp_mac_phy(__xdata uint8_t *p, uint8_t port) __reentra
             mau = LLDP_MAU_1000BASE_X_FD;
     } else {
         autoneg = LLDP_AUTONEG_SUPPORTED;
+#if SOC_FAMILY == RTL836X
+        phy_read(port, PHY_MMD31, 0xa400);
+        if (SFR_DATA_U16 & 0x1000)
+            autoneg |= LLDP_AUTONEG_ENABLED;
+        phy_read(port, PHY_MMD_AN, PHY_ANEG_ADV);
+        v = SFR_DATA_U16;
+        if (v & PHY_ANEG_ADV_10BASE_T_HD)
+            cap |= LLDP_AUTONEG_CAP_10BASE_T;
+        if (v & PHY_ANEG_ADV_10BASE_T_FD)
+            cap |= LLDP_AUTONEG_CAP_10BASE_T_FD;
+        if (v & PHY_ANEG_ADV_100BASE_TX_HD)
+            cap |= LLDP_AUTONEG_CAP_100BASE_TX;
+        if (v & PHY_ANEG_ADV_100BASE_TX_FD)
+            cap |= LLDP_AUTONEG_CAP_100BASE_TX_FD;
+        phy_read(port, PHY_MMD31, PHY_MMD31_GBCR);
+        if (SFR_DATA_U16 & PHY_GBCR_1000BASE_T_FD)
+            cap |= LLDP_AUTONEG_CAP_1000BASE_T_FD;
+        reg_read_m(RTL8367_REG_PORT0_STATUS + port);
+        if (sfr_data[3] & RTL8367_PORT_LINK_BIT) {
+            uint8_t fd = sfr_data[3] & 0x04;
+            switch (sfr_data[3] & 0x03) {
+            case 0: mau = fd ? LLDP_MAU_10BASE_T_FD : LLDP_MAU_10BASE_T_HD; break;
+            case 1: mau = fd ? LLDP_MAU_100BASE_TX_FD : LLDP_MAU_100BASE_TX_HD; break;
+            case 2: mau = fd ? LLDP_MAU_1000BASE_T_FD : LLDP_MAU_1000BASE_T_HD; break;
+            }
+        }
+#else
         phy_read(port, PHY_MMD_AN, PHY_ANEG_CTRL);
         if (SFR_DATA_U16 & PHY_ANEG_CTRL_ENABLE)
             autoneg |= LLDP_AUTONEG_ENABLED;
@@ -324,6 +361,7 @@ static __xdata uint8_t *lldp_mac_phy(__xdata uint8_t *p, uint8_t port) __reentra
             mau = (v & PHYSR_FULL_DUPLEX) ? LLDP_MAU_1000BASE_T_FD : LLDP_MAU_1000BASE_T_HD;
             break;
         }
+#endif
     }
     *p++ = autoneg;
     *p++ = cap >> 8;
@@ -354,8 +392,18 @@ uint8_t lldp_port_org_tlvs(__xdata uint8_t *p, uint8_t port) __banked __reentran
     *p++ = 0;
     *p++ = lag == PORT_LAG_NONE ? 0 : lag + 1;
 
+#if SOC_FAMILY == RTL836X
+    reg_read_m(RTL8367_REG_SWC0);
+    switch ((sfr_data[2] >> 5) & 0x03) {
+    case 0: v = 1522; break;
+    case 1: v = 1536; break;
+    case 2: v = 1552; break;
+    default: v = 16000; break;
+    }
+#else
     reg_read_m(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t)port << 8));
     v = SFR_DATA_U16 & PORT_MAX_LEN_MASK;
+#endif
     p = lldp_org_header(p, lldp_oui_8023, LLDP_8023_SUBTYPE_MAX_FRAME, 2);
     *p++ = v >> 8;
     *p++ = v & 0xff;

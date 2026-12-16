@@ -44,14 +44,29 @@ void port_mirror_set(uint8_t port, __xdata uint16_t rx_pmask, __xdata uint16_t t
 	print_short(rx_pmask); print_string(", tx mask: "); print_short(tx_pmask);
 	write_char('\n');
 
+#if SOC_FAMILY == RTL836X
+	/* RTL8367S: 0x121C = [7:4] monitor port, bit9=RX en, bit10=TX en; 0x12FB = shared src mask */
+	static __xdata uint16_t mctrl;
+	mctrl = ((uint16_t)(port & 0x0f) << 4)
+		| (rx_pmask ? 0x0200 : 0)
+		| (tx_pmask ? 0x0400 : 0);
+	REG_SET(RTL8367_REG_MIRROR_SRC_MASK, (rx_pmask | tx_pmask) & RTL8367_FRONT_PORT_MASK);
+	REG_SET(RTL8367_REG_MIRROR_CTRL, mctrl);
+#else
 	REG_WRITE(RTL837x_MIRROR_CONF, rx_pmask >> 8, rx_pmask, tx_pmask >> 8, tx_pmask);
 	REG_WRITE(RTL837x_MIRROR_CTRL, 0, 0, 0, (port << 1) | 0x1);
+#endif
 }
 
 
 void port_mirror_del(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL8367_REG_MIRROR_CTRL, 0);
+	REG_SET(RTL8367_REG_MIRROR_SRC_MASK, 0);
+#else
 	REG_SET(RTL837x_MIRROR_CTRL, 0);
+#endif
 }
 
 
@@ -62,6 +77,17 @@ bool port_ingress_filter(__xdata uint8_t port, __xdata vlan_ingress_mode_t type)
 		return false;
 	}
 
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t reg, v;
+	static __xdata uint8_t sh;
+	reg = RTL8367_REG_VLAN_AFT0 + (port >> 3);
+	sh = (port & 7) << 1;
+	reg_read_m(reg);
+	v = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	v = (v & ~((uint16_t)0x3 << sh)) | ((uint16_t)(type & 0x3) << sh);
+	REG_SET(reg, v);
+	return true;
+#else
 	if (type & 0x1) {
 		reg_bit_set(RTL837x_REG_INGRESS, port << 1);
 	} else {
@@ -73,10 +99,17 @@ bool port_ingress_filter(__xdata uint8_t port, __xdata vlan_ingress_mode_t type)
 		reg_bit_clear(RTL837x_REG_INGRESS, (port << 1) + 1);
 	}
 	return true;
+#endif
 }
 
 vlan_ingress_mode_t port_ingress_filter_get(__xdata uint8_t port) __banked
 {
+#if SOC_FAMILY == RTL836X
+	if (port > CPU_LOGICAL_PORT)
+		return VLAN_INVALID;
+	reg_read_m(RTL8367_REG_VLAN_AFT0 + (port >> 3));
+	return (vlan_ingress_mode_t)(((((uint16_t)sfr_data[2] << 8) | sfr_data[3]) >> ((port & 7) << 1)) & 0x03);
+#else
 	reg_read_m(RTL837x_REG_INGRESS);
     if (port > 9) {
         return VLAN_INVALID;
@@ -87,6 +120,7 @@ vlan_ingress_mode_t port_ingress_filter_get(__xdata uint8_t port) __banked
     const uint8_t shift = (port % 4) << 1;
 	
     return (vlan_ingress_mode_t)((sfr_data[sfr_index] >> shift) & 0x03);
+#endif
 }
 
 
@@ -95,6 +129,13 @@ vlan_ingress_mode_t port_ingress_filter_get(__xdata uint8_t port) __banked
 */
 static void port_pvid_write(uint8_t port, __xdata uint16_t pvid)
 {
+#if SOC_FAMILY == RTL836X
+	if (port > CPU_LOGICAL_PORT)
+		return;
+	/* Each port p uses dedicated Member Config slot idx=p (0x0728 + 4*p + 3) */
+	REG_SET(RTL8367_REG_VLAN_MCFG_BASE + ((uint16_t)port << 2) + 3, pvid & 0x0fff);
+	return;
+#else
 	// r4e1c:00001001 R4e1c-000017d0 r6738:00000000 R6738-00000000 (no filtering)
 	uint16_t reg = RTL837x_PVID_BASE_REG + ((port >> 1) << 2);
 
@@ -104,6 +145,7 @@ static void port_pvid_write(uint8_t port, __xdata uint16_t pvid)
 	} else {
 		REG_WRITE(reg, sfr_data[0], sfr_data[1], (sfr_data[2] & 0xf0) | (pvid >> 8), pvid);
 	}
+#endif
 }
 
 void port_pvid_set(uint8_t port, __xdata uint16_t pvid) __banked
@@ -123,6 +165,12 @@ void port_pvid_set(uint8_t port, __xdata uint16_t pvid) __banked
 
 uint16_t port_pvid_get(uint8_t port) __banked
 {
+#if SOC_FAMILY == RTL836X
+	if (port > CPU_LOGICAL_PORT)
+		return 0;
+	reg_read_m(RTL8367_REG_VLAN_MCFG_BASE + ((uint16_t)port << 2) + 3);
+	return (((uint16_t)sfr_data[2] << 8) | sfr_data[3]) & 0x0fff;
+#else
 	uint16_t reg = RTL837x_PVID_BASE_REG + ((port >> 1) << 2);
 	reg_read_m(reg);
 	if (port & 0x1) {
@@ -130,6 +178,7 @@ uint16_t port_pvid_get(uint8_t port) __banked
 	} else {
 		return ((sfr_data[2] & 0x0f) << 8) | sfr_data[3];
 	}
+#endif
 }
 
 
@@ -139,8 +188,17 @@ void vlan_delete(uint16_t vlan) __banked
 		return;
 
 	vlan_name_remove(vlan);
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL8367_REG_TBL_WR0 + 0, 0);
+	REG_SET(RTL8367_REG_TBL_WR0 + 1, 0);
+	REG_SET(RTL8367_REG_TBL_WR0 + 2, 0);
+	REG_SET(RTL8367_REG_TBL_WR0 + 3, 0);
+	REG_SET(RTL8367_REG_TBL_ADDR, vlan & 0x0fff);
+	REG_SET(RTL8367_REG_TBL_CTRL, 0x000b); /* write | type 3 (CVLAN) */
+#else
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0, 0, 0, 0);
 	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
+#endif
 }
 
 
@@ -186,6 +244,23 @@ int8_t vlan_get(uint16_t vlan) __banked
 	if (vlan >= 0xfff) // VLAN 4095 is special
 		return -1;
 
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t v_w0, v_w2, v_mbr, v_untag;
+	REG_SET(RTL8367_REG_TBL_ADDR, vlan & 0x0fff);
+	REG_SET(RTL8367_REG_TBL_CTRL, 0x0003); /* read | type 3 (CVLAN) */
+	reg_read_m(RTL8367_REG_TBL_RD0 + 0);
+	v_w0 = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	reg_read_m(RTL8367_REG_TBL_RD0 + 2);
+	v_w2 = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	v_mbr = (v_w0 & 0x00ff) | ((v_w2 & 0x0007) << 8);
+	v_untag = ((v_w0 >> 8) & 0x00ff) | (((v_w2 >> 3) & 0x0007) << 8);
+	/* Pack into RTL837x layout expected by send_vlan/send_vlanlist: bits[9:0]=mbr, bits[19:10]=untag, byte0 bit1=valid */
+	sfr_data[0] = v_mbr ? 0x02 : 0x00;
+	sfr_data[1] = (uint8_t)((v_untag >> 6) & 0x0f);
+	sfr_data[2] = (uint8_t)((v_untag << 2) | ((v_mbr >> 8) & 0x03));
+	sfr_data[3] = (uint8_t)v_mbr;
+	return 0;
+#else
 	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_EXECUTE);
 
 	wait_table_ready();
@@ -193,6 +268,7 @@ int8_t vlan_get(uint16_t vlan) __banked
 	reg_read_m(RTL837x_L2_DATA_OUT_A);
 
 	return 0;
+#endif
 }
 
 
@@ -224,6 +300,20 @@ void vlan_create(void) __banked
 		return;
 	}
 
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t vc_mbr, vc_untag;
+	vc_mbr = (vlan_settings.members & RTL8367_FRONT_PORT_MASK) | ((uint16_t)1 << CPU_LOGICAL_PORT);
+	vc_untag = (vlan_settings.members & RTL8367_FRONT_PORT_MASK) & ~(vlan_settings.tagged & RTL8367_FRONT_PORT_MASK);
+	if (vlan_settings.vlan == 1)
+		vc_untag |= ((uint16_t)1 << CPU_LOGICAL_PORT);
+	REG_SET(RTL8367_REG_TBL_WR0 + 0, (vc_mbr & 0x00ff) | ((vc_untag & 0x00ff) << 8));
+	REG_SET(RTL8367_REG_TBL_WR0 + 1, 0x4000); /* IVL = 1, FID = 0 */
+	REG_SET(RTL8367_REG_TBL_WR0 + 2, ((vc_mbr >> 8) & 0x0007) | (((vc_untag >> 8) & 0x0007) << 3));
+	REG_SET(RTL8367_REG_TBL_WR0 + 3, 0x0000);
+	REG_SET(RTL8367_REG_TBL_ADDR, vlan_settings.vlan & 0x0fff);
+	REG_SET(RTL8367_REG_TBL_CTRL, 0x000b); /* write | type 3 (CVLAN) */
+	return;
+#else
 	// For now, the CPU-port is always a tagged member:
 	vlan_settings.members |= 0x0200; // Set 10th bit
 	vlan_settings.tagged |= 0x0200;
@@ -245,7 +335,7 @@ void vlan_create(void) __banked
 	REG_WRITE(RTL837X_TBL_CTRL, vlan_settings.vlan >> 8, vlan_settings.vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
 
 	wait_table_ready();
-
+#endif
 }
 
 
@@ -258,7 +348,37 @@ void vlan_create(void) __banked
  */
 void vlan_setup(void) __banked
 {
-
+#if SOC_FAMILY == RTL836X
+	vlan_ptr = 0;
+	vlan_names[0] = 0;
+	/* Map each port p (0..7) to its dedicated Member Config slot idx=p */
+	REG_SET(RTL8367_REG_VLAN_PVID0 + 0, 0x0100); /* port 0 -> 0, port 1 -> 1 */
+	REG_SET(RTL8367_REG_VLAN_PVID0 + 1, 0x0302); /* port 2 -> 2, port 3 -> 3 */
+	REG_SET(RTL8367_REG_VLAN_PVID0 + 2, 0x0504); /* port 4 -> 4, port 5 -> 5 */
+	REG_SET(RTL8367_REG_VLAN_PVID0 + 3, 0x0706); /* port 6 -> 6, port 7 -> 7 */
+	uint16_t all = RTL8367_FRONT_PORT_MASK | ((uint16_t)1 << CPU_LOGICAL_PORT);
+	for (uint8_t p = 0; p <= CPU_LOGICAL_PORT; p++) {
+		REG_SET(RTL8367_REG_VLAN_MCFG_BASE + ((uint16_t)p << 2), all);
+		port_pvid_write(p, 1);
+		if (p <= MACHINE_MAX_PORT || p == CPU_LOGICAL_PORT) {
+			/* Clear PORTn_MISC_CFG[5:4] (reset=3 RealKeepFormat -> 0 table-based 802.1Q untag) */
+			reg_read_m(RTL8367_REG_PORT0_MISC_CFG + ((uint16_t)p << 5));
+			sfr_data[3] &= ~0x30;
+			reg_write_m(RTL8367_REG_PORT0_MISC_CFG + ((uint16_t)p << 5));
+		}
+	}
+	/* Default VLAN 1: front ports + CPU port, all untagged */
+	REG_SET(RTL8367_REG_TBL_WR0 + 0, (all & 0x00ff) | ((all & 0x00ff) << 8));
+	REG_SET(RTL8367_REG_TBL_WR0 + 1, 0x4000);
+	REG_SET(RTL8367_REG_TBL_WR0 + 2, ((all >> 8) & 0x0007) | (((all >> 8) & 0x0007) << 3));
+	REG_SET(RTL8367_REG_TBL_WR0 + 3, 0x0000);
+	REG_SET(RTL8367_REG_TBL_ADDR, 1);
+	REG_SET(RTL8367_REG_TBL_CTRL, 0x000b);
+	/* Enable 802.1Q VLAN + ingress filtering on front ports */
+	REG_SET(RTL8367_REG_VLAN_INGRESS, RTL8367_FRONT_PORT_MASK);
+	REG_SET(RTL8367_REG_VLAN_CTRL, 0x0001);
+	return;
+#else
 	// No VLAN names set up so far
 	vlan_ptr = 0;
 	vlan_names[0] = 0;
@@ -324,7 +444,7 @@ void vlan_setup(void) __banked
 	print_string("\nvlan_setup, REG 0x4f48: "); print_reg(0x4f48);
 	print_string("\nvlan_setup, REG 0x4f4c: "); print_reg(0x4f4c);
 #endif
-
+#endif
 }
 
 
@@ -333,12 +453,18 @@ void vlan_setup(void) __banked
  */
 void port_l2_forget_port(uint8_t port) __banked
 {
+#if SOC_FAMILY == RTL836X
+	if (port <= MACHINE_MAX_PORT)
+		REG_SET(RTL8367_REG_L2_FLUSH_CTRL2, ((uint16_t)1 << port));
+	return;
+#else
 	REG_SET(RTL837x_L2_TBL_FLUSH_CNF, 0x0);	/* port-based, dynamic entries */
 	REG_SET(RTL837x_L2_TBL_FLUSH_CTRL, L2_TBL_FLUSH_EXEC | (((uint16_t)1) << port));
 
 	do {
 		reg_read(RTL837x_L2_TBL_FLUSH_CTRL);
 	} while (SFR_DATA_16);
+#endif
 }
 
 
@@ -347,6 +473,10 @@ void port_l2_forget_port(uint8_t port) __banked
  */
 uint8_t port_l2_forget(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL8367_REG_L2_FLUSH_CTRL2, RTL8367_FRONT_PORT_MASK);
+	return 0;
+#else
 	// Configure the entries to be flushed:
 	// port-based (bits 0-1 are 0 and dynamic entries, bit 2 specifies dynamic entries
 	REG_SET(RTL837x_L2_TBL_FLUSH_CNF, 0x0);
@@ -363,11 +493,56 @@ uint8_t port_l2_forget(void) __banked
 	} while (sfr_data[1]);
 
 	return 0;
+#endif
 }
 
 
 void port_l2_learned(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t addr, found, sts, tout, w[6];
+	uint8_t port, lag;
+	print_string("\n\tMAC\t\tVLAN\ttype\tport\n");
+	addr = 0;
+	while (addr < 0x0840) {
+		REG_SET(RTL8367_REG_TBL_ADDR, addr);
+		REG_SET(RTL8367_REG_TBL_CTRL, 0x0034);
+		tout = 2000;
+		do {
+			reg_read_m(RTL8367_REG_TBL_STATUS);
+			sts = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		} while ((sts & 0x2000) && --tout);
+		if (!tout || !(sts & 0x1000))
+			break;
+		found = (sts & 0x07ff) | ((sts & 0x4000) ? 0x0800 : 0);
+		if (found < addr || found >= 0x0840)
+			break;
+		addr = found;
+		for (uint8_t k = 0; k < 6; k++) {
+			reg_read_m(RTL8367_REG_TBL_RD0 + k);
+			w[k] = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		}
+		print_byte((uint8_t)(w[2] >> 8)); write_char(':');
+		print_byte((uint8_t)w[2]); write_char(':');
+		print_byte((uint8_t)(w[1] >> 8)); write_char(':');
+		print_byte((uint8_t)w[1]); write_char(':');
+		print_byte((uint8_t)(w[0] >> 8)); write_char(':');
+		print_byte((uint8_t)w[0]); write_char('\t');
+		print_short(w[3] & 0x0fff);
+		print_string((w[5] & 0x0020) ? "\tstatic\t" : "\tlearned\t");
+		port = ((w[4] >> 8) & 0x07) | ((w[3] & 0x8000) ? 0x08 : 0);
+		lag = port_lag_of(port);
+		if (lag == PORT_LAG_NONE)
+			print_phys_port(port);
+		else {
+			print_string("LAG");
+			itoa(lag + 1);
+		}
+		write_char('\n');
+		addr++;
+	}
+	return;
+#else
 	// Whait for any table action to be finished
 	wait_table_ready();
 
@@ -430,6 +605,7 @@ void port_l2_learned(void) __banked
 		entry++;
 		print_string("\n");
 	}
+#endif
 }
 
 
@@ -440,6 +616,10 @@ void port_l2_learned(void) __banked
 
 void port_l2mc_set(uint8_t mac_last, __xdata uint16_t vid, __xdata uint16_t pmask) __banked
 {
+#if SOC_FAMILY == RTL836X
+	(void)mac_last; (void)vid; (void)pmask;
+	return;
+#else
 	wait_table_ready();
 
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0xc2, 0x00, 0x00, mac_last);
@@ -448,6 +628,7 @@ void port_l2mc_set(uint8_t mac_last, __xdata uint16_t vid, __xdata uint16_t pmas
 	REG_WRITE(RTL837X_TBL_CTRL, 0, 0, TBL_L2_UNICAST, TBL_WRITE | TBL_EXECUTE);
 
 	wait_table_ready();
+#endif
 }
 
 
@@ -479,7 +660,19 @@ void port_l2_setup(void) __banked
 void port_media_show(uint8_t port) __banked
 {
 	uint8_t pause;
-
+#if SOC_FAMILY == RTL836X
+	reg_read_m(RTL8367_REG_PORT0_STATUS + port);
+	print_string("Pause negotiated:");
+	pause = sfr_data[3] & 0x60;
+	if (pause & 0x20)
+		print_string(" TX");
+	if (pause & 0x40)
+		print_string(" RX");
+	if (!pause)
+		print_string(" none");
+	write_char('\n');
+	return;
+#else
 	if (port_to_sds_usage(port) != SDS_SFP) {
 		reg_read_m(RTL837X_REG_LINKS_STS);
 		if (sfr_data[(port / 8) + 1] >> (port % 8) & 1) {
@@ -505,21 +698,79 @@ void port_media_show(uint8_t port) __banked
 	if (!pause)
 		print_string(" none");
 	write_char('\n');
+#endif
 }
 
 
 uint16_t port_link_mask(void) __banked
 {
+#if SOC_FAMILY == RTL836X
+	uint16_t mask = 0;
+	for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+		reg_read_m(RTL8367_REG_PORT0_STATUS + p);
+		if (sfr_data[3] & RTL8367_PORT_LINK_BIT)
+			mask |= (uint16_t)1 << p;
+	}
+	return mask;
+#else
 	reg_read_m(RTL837X_REG_LINKS_STS);
 	return ((uint16_t)sfr_data[2] << 8) | sfr_data[1];
+#endif
 }
+
+#if SOC_FAMILY == RTL836X
+__xdata uint32_t rtl8367_mib_val;
+
+void rtl8367_mib_read(uint8_t port, __xdata uint8_t word_off) __banked
+{
+	static __xdata uint16_t idx, lo, hi;
+	static __xdata uint8_t tout;
+	idx = ((uint16_t)port * 0x7c) + word_off;
+	REG_SET(RTL8367_REG_MIB_ADDR, idx >> 2);
+	tout = 250;
+	do {
+		reg_read_m(RTL8367_REG_MIB_CTRL0);
+	} while ((sfr_data[3] & 0x01) && --tout);
+	reg_read_m(RTL8367_REG_MIB_CNT0 + (idx & 3));
+	lo = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	reg_read_m(RTL8367_REG_MIB_CNT0 + (idx & 3) + 1);
+	hi = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	rtl8367_mib_val = ((uint32_t)hi << 16) | lo;
+}
+
+static __xdata uint32_t rtl8367_mib_acc;
+
+static void rtl8367_mib_add(uint8_t port, __xdata uint8_t word_off)
+{
+	rtl8367_mib_read(port, word_off);
+	rtl8367_mib_acc += rtl8367_mib_val;
+}
+#endif
 
 void port_stats_print(void) __banked
 {
 	print_string("\nPort\tState\tLink\tTxGood\t\tTxBad\t\tRxGood\t\tRxBad\t\tMACs\n");
 	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
 		print_phys_port(i); write_char('\t');
-
+#if SOC_FAMILY == RTL836X
+		phy_read(i, PHY_MMD31, 0xa400);
+		print_string((SFR_DATA_8 & 0x08) ? "Off\t" : "On\t");
+		reg_read_m(RTL8367_REG_PORT0_STATUS + i);
+		if (!(sfr_data[3] & RTL8367_PORT_LINK_BIT)) {
+			print_string("Down\t");
+		} else {
+			uint8_t sp = sfr_data[3] & 0x03;
+			print_string(sp == 0 ? "10M\t" : sp == 1 ? "100M\t" : "1000M\t");
+		}
+		rtl8367_mib_acc = 0; rtl8367_mib_add(i, 82); rtl8367_mib_add(i, 84); rtl8367_mib_add(i, 86);
+		print_long(rtl8367_mib_acc); print_string("\t");
+		rtl8367_mib_acc = 0; rtl8367_mib_add(i, 74); rtl8367_mib_add(i, 78);
+		print_long(rtl8367_mib_acc); print_string("\t");
+		rtl8367_mib_acc = 0; rtl8367_mib_add(i, 16); rtl8367_mib_add(i, 20); rtl8367_mib_add(i, 22);
+		print_long(rtl8367_mib_acc); print_string("\t");
+		rtl8367_mib_acc = 0; rtl8367_mib_add(i, 4); rtl8367_mib_add(i, 6); rtl8367_mib_add(i, 12); rtl8367_mib_add(i, 14);
+		print_long(rtl8367_mib_acc); print_string("\t-\n");
+#else
 		int8_t sds = port_to_sds(i);
 		if (sds >= 0 && machine.sds_settings[sds].usage == SDS_SFP) {
 			// An SFP Module
@@ -595,14 +846,20 @@ void port_stats_print(void) __banked
 		reg_read(RTL837X_L2_LRN_PORT_CONSTRT_CNT + (i << 2));
 		itoa_short(SFR_DATA_U16 & L2_LRN_PORT_CNT_MASK);
 		print_string("\n");
+#endif
 	}
 }
 
 
 void port_isolate(uint8_t port, __xdata uint16_t pmask) __banked
 {
-	if (port <= MACHINE_MAX_PORT)
+	if (port <= MACHINE_MAX_PORT) {
+#if SOC_FAMILY == RTL836X
+		REG_SET(RTL8367_REG_PORT_ISO_BASE + port, (pmask & RTL8367_FRONT_PORT_MASK) | ((uint16_t)1 << CPU_LOGICAL_PORT));
+#else
 		REG_SET(RTL837X_PORT_ISOLATION_BASE + (port << 2), pmask);
+#endif
+	}
 }
 
 
@@ -611,13 +868,27 @@ uint16_t port_isolation_get(uint8_t port) __banked
 	if (port > MACHINE_MAX_PORT)
 		return 0;
 
+#if SOC_FAMILY == RTL836X
+	reg_read_m(RTL8367_REG_PORT_ISO_BASE + port);
+	return (((uint16_t)sfr_data[2] << 8) | sfr_data[3]) & RTL8367_FRONT_PORT_MASK;
+#else
 	reg_read_m(RTL837X_PORT_ISOLATION_BASE + (port << 2));
 	return ((uint16_t)sfr_data[2]) << 8 | sfr_data[3];
+#endif
 }
 
 
 void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 {
+#if SOC_FAMILY == RTL836X
+	uint16_t adv = (speed & EEE_100) ? PHY_EEE_BIT_100M : (PHY_EEE_BIT_1G | PHY_EEE_BIT_100M);
+	uint16_t mac = (speed & EEE_100) ? 0x0800 : 0x0c00;
+	REG_SET(0x0018 + ((uint16_t)port << 5), mac);
+	phy_write(port, PHY_MMD_AN, PHY_EEE_ADV, adv);
+	if (!(speed & EEE_NORESET))
+		phy_reset(port);
+	return;
+#else
 	if (port_to_sds_usage(port) == SDS_SFP) {
 		print_string("EEE can't be enabled for SFP port "); print_phys_port(port); print_string("\n");
 		return;
@@ -675,12 +946,18 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 				phy_reset(port);
 			return;
 	}
-
+#endif
 }
 
 
 void port_eee_disable(uint8_t port) __banked
 {
+#if SOC_FAMILY == RTL836X
+	REG_SET(0x0018 + ((uint16_t)port << 5), 0x0000);
+	phy_write(port, PHY_MMD_AN, PHY_EEE_ADV, 0);
+	phy_reset(port);
+	return;
+#else
 	if (port_to_sds_usage(port) == SDS_SFP)
 		return;
 
@@ -691,6 +968,7 @@ void port_eee_disable(uint8_t port) __banked
 	// Disable EEE advertisement for 2.5GBASE-T via EEE Advertisement Reg 2
 	phy_write(port, PHY_MMD_AN, PHY_EEE_ADV2, 0);
 	phy_reset(port);
+#endif
 }
 
 
@@ -834,10 +1112,17 @@ void port_eee_status_all(void) __banked
  */
 void port_rldp_on(__xdata uint16_t p_ms)
 {
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL8367_REG_RLDP_PERIOD_LOOP, p_ms);
+	REG_SET(RTL8367_REG_RLDP_PERIOD_CHK, p_ms);
+	REG_SET(RTL8367_REG_RLDP_TX_PMSK, RTL8367_FRONT_PORT_MASK);
+	REG_SET(RTL8367_REG_RLDP_CTRL0, 0x0001);
+#else
 	REG_WRITE(RTL8373_RLDP_TIMER, p_ms >> 8, p_ms, p_ms >> 8, p_ms);
 
 	REG_SET(RTL837X_RMA0_CONF, 0x00000000); // R4ecc
 	REG_SET(RTL837X_RMA_CONF, 0x00000000); // R4ecc
+#endif
 }
 
 
@@ -849,8 +1134,16 @@ void port_rldp_on(__xdata uint16_t p_ms)
  */
 uint16_t port_lag_members_get(uint8_t lag) __banked
 {
+#if SOC_FAMILY == RTL836X
+	if (lag > 1)
+		return 0;
+	reg_read_m(RTL8367_REG_TRUNK_GROUP_MASK);
+	uint16_t v = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	return v & ((uint16_t)0x000f << (lag * 4)) & RTL8367_FRONT_PORT_MASK;
+#else
 	reg_read(RTL837X_TRK_MBR_CTRL_BASE + (lag << 2));
 	return ((uint16_t)SFR_DATA_8 << 8) | SFR_DATA_0;
+#endif
 }
 
 uint8_t port_lag_of(uint8_t port) __banked
@@ -873,6 +1166,16 @@ void port_lag_members_set(__xdata uint8_t lag, __xdata uint16_t members) __banke
 {
 	print_string("port_lag_members_set, lag: "); print_byte(lag); print_string(", members: "); print_short(members);
 	write_char('\n');
+#if SOC_FAMILY == RTL836X
+	if (lag > 1)
+		return;
+	reg_read_m(RTL8367_REG_TRUNK_GROUP_MASK);
+	uint16_t cur = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	uint16_t slice = (uint16_t)0x000f << (lag * 4);
+	cur = (cur & ~slice) | (members & slice & RTL8367_FRONT_PORT_MASK);
+	REG_SET(RTL8367_REG_TRUNK_GROUP_MASK, cur);
+	return;
+#else
 	if (lag > 3) {
 		print_string("Link aggregation group out of range\n");
 		return;
@@ -882,6 +1185,7 @@ void port_lag_members_set(__xdata uint8_t lag, __xdata uint16_t members) __banke
 	    && (sfr_data[3] == LAG_HASH_RESET || sfr_data[3] == 0))
 		REG_SET(RTL837X_TRK_HASH_CTRL_BASE + (lag << 2), LAG_HASH_DEFAULT);
 	REG_WRITE(RTL837X_TRK_MBR_CTRL_BASE + (lag << 2), 0, 0, members >> 8, members & 0xff);
+#endif
 }
 
 
@@ -893,11 +1197,17 @@ void port_lag_hash_set(__xdata uint8_t lag, __xdata uint8_t hash_bits) __banked
 {
 	print_string("port_lag_hash_set, lag: "); print_byte(lag); print_string(", hash: "); print_byte(hash_bits);
 	write_char('\n');
+#if SOC_FAMILY == RTL836X
+	(void)lag;
+	REG_SET(RTL8367_REG_TRUNK_CTRL, hash_bits & 0x7f);
+	return;
+#else
 	if (lag > 3) {
 		print_string("Link aggregation group out of range\n");
 		return;
 	}
 	REG_WRITE(RTL837X_TRK_HASH_CTRL_BASE + (lag << 2), 0, 0, 0, hash_bits);
+#endif
 }
 
 void print_port_ingress_filter_mode(vlan_ingress_mode_t mode) __banked
@@ -935,7 +1245,7 @@ void vlan_dump(void) __banked
 	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
 		print_vlan_ingress_port(port);
 	}
-	print_vlan_ingress_port(9);
+	print_vlan_ingress_port(CPU_LOGICAL_PORT);
 
 	write_char('\n');
 	print_string("Type - Which frame types are allowed: untagged, tagged or any\n");
@@ -950,10 +1260,21 @@ bool port_ingress_vlan_filter_set(uint8_t port, __xdata bool enabled) __banked
 	if (!MACHINE_PORT_VALID(port) && port != CPU_LOGICAL_PORT) {
 		return false;
 	}
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t v;
+	reg_read_m(RTL8367_REG_VLAN_INGRESS);
+	v = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	if (enabled)
+		v |= ((uint16_t)1 << port);
+	else
+		v &= ~((uint16_t)1 << port);
+	REG_SET(RTL8367_REG_VLAN_INGRESS, v);
+#else
 	if (enabled)
 		reg_bit_set(RTL837X_VLAN_PORT_IGR_FLTR, port);
 	else
 		reg_bit_clear(RTL837X_VLAN_PORT_IGR_FLTR, port);
+#endif
 
 	return true;
 }
@@ -965,7 +1286,12 @@ bool port_ingress_vlan_filter_get(uint8_t port) __banked
 		return false;
 	}
 
+#if SOC_FAMILY == RTL836X
+	reg_read_m(RTL8367_REG_VLAN_INGRESS);
+	return ((((uint16_t)sfr_data[2] << 8) | sfr_data[3]) >> port) & 1;
+#else
 	return reg_bit_test(RTL837X_VLAN_PORT_IGR_FLTR, port);
+#endif
 }
 
 // C1 bit 0: static (no aging); age at C3[4:2] must be non-zero or the
@@ -989,12 +1315,27 @@ static void l2_mgmt_tbl_prepare(void)
 /** Pin the management MAC to the CPU port; remove_entry deletes it */
 void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bool remove_entry) __banked
 {
+	if (!vlan)
+		vlan = 1;
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t tout;
+	REG_SET(RTL8367_REG_TBL_WR0 + 0, ((uint16_t)mac[4] << 8) | mac[5]);
+	REG_SET(RTL8367_REG_TBL_WR0 + 1, ((uint16_t)mac[2] << 8) | mac[3]);
+	REG_SET(RTL8367_REG_TBL_WR0 + 2, ((uint16_t)mac[0] << 8) | mac[1]);
+	REG_SET(RTL8367_REG_TBL_WR0 + 3, 0x2000 | (vlan & 0x0fff) | ((CPU_LOGICAL_PORT & 8) ? 0x8000 : 0));
+	REG_SET(RTL8367_REG_TBL_WR0 + 4, remove_entry ? 0x0000 : (0x3000 | ((uint16_t)(CPU_LOGICAL_PORT & 7) << 8)));
+	REG_SET(RTL8367_REG_TBL_WR0 + 5, remove_entry ? 0x0000 : 0x0020);
+	REG_SET(RTL8367_REG_TBL_CTRL, 0x000c);
+	tout = 2000;
+	do {
+		reg_read_m(RTL8367_REG_TBL_STATUS);
+	} while ((sfr_data[2] & 0x20) && --tout);
+	return;
+#else
 	wait_table_ready();
 
 	// vlan 0 = management VLAN disabled: untagged management resolves in
 	// VLAN 1; clients in other VLANs keep their learned entry and age as before
-	if (!vlan)
-		vlan = 1;
 	l2_mgmt_entry_fill(mac, vlan);
 	l2_mgmt_tbl_prepare();
 	if (remove_entry) {
@@ -1014,4 +1355,5 @@ void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bo
 	}
 
 	wait_table_ready();
+#endif
 }

@@ -520,8 +520,13 @@ void parse_lag(void)
 				members >>= 1;
 			}
 			print_string(" (hash: 0x"); 
+#if SOC_FAMILY == RTL836X
+			reg_read_m(RTL8367_REG_TRUNK_CTRL);
+			print_byte(sfr_data[3] & 0x7f);
+#else
 			reg_read_m(RTL837X_TRK_HASH_CTRL_BASE + (i << 2));
 			print_byte(sfr_data[3]);
+#endif
 			print_string(")\n");
 		}
 		return;
@@ -846,6 +851,25 @@ void parse_mirror(void)
 	__xdata uint16_t tx_pmask = 0;
 
 	if (cmd_compare(1, "status")) {
+#if SOC_FAMILY == RTL836X
+		static __xdata uint16_t mctrl, msrc, rxm, txm;
+		reg_read_m(RTL8367_REG_MIRROR_CTRL);
+		mctrl = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		reg_read_m(RTL8367_REG_MIRROR_SRC_MASK);
+		msrc = (((uint16_t)sfr_data[2] << 8) | sfr_data[3]) & RTL8367_FRONT_PORT_MASK;
+		rxm = (mctrl & 0x0200) ? msrc : 0;
+		txm = (mctrl & 0x0400) ? msrc : 0;
+		uint8_t mPort = (mctrl >> 4) & 0x0f;
+		print_string((rxm | txm) ? "Enabled: " : "NOT Enabled: ");
+		print_string("Mirroring port: ");
+		print_phys_port(mPort);
+		print_string(", Port mask RX: ");
+		print_short(rxm);
+		print_string(", Port mask TX: ");
+		print_short(txm);
+		write_char('\n');
+		return;
+#else
 		reg_read_m(RTL837x_MIRROR_CTRL);
 		uint8_t mPort = sfr_data[3];
 		if (mPort & 1) {
@@ -866,6 +890,7 @@ void parse_mirror(void)
 		print_short(m);
 		write_char('\n');
 		return;
+#endif
 	} else if (cmd_compare(1, "off")) {
 		port_mirror_del();
 		return;
@@ -1034,12 +1059,27 @@ void parse_mtu(void)
 	uint8_t p;
 
 	if (cmd_compare(1, "show")) {
+#if SOC_FAMILY == RTL836X
+		reg_read_m(RTL8367_REG_SWC0);
+		uint16_t mtu;
+		switch ((sfr_data[2] >> 5) & 0x03) {
+		case 0: mtu = 1522; break;
+		case 1: mtu = 1536; break;
+		case 2: mtu = 1552; break;
+		default: mtu = 16000; break;
+		}
+		for (p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+			print_string("Port "); print_phys_port(p);
+			write_char(' '); print_short(mtu); write_char('\n');
+		}
+#else
 		for (p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
 			reg_read_m(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t) p << 8));
 			uint16_t mtu = SFR_DATA_U16 & 0x3fff;
 			print_string("Port "); print_phys_port(p);
 			write_char(' '); print_short(mtu); write_char('\n');
 		}
+#endif
 		return;
 	}
 	if (cmd_words_len != 3)
@@ -1055,8 +1095,18 @@ void parse_mtu(void)
 		cmd_error("MTU must be 64..16383\n");
 		return;
 	}
+#if SOC_FAMILY == RTL836X
+	uint8_t mode = (atoi_results_short <= 1522) ? 0
+		: (atoi_results_short <= 1536) ? 1
+		: (atoi_results_short <= 1552) ? 2 : 3;
+	reg_read_m(RTL8367_REG_SWC0);
+	REG_SET(RTL8367_REG_SWC0, ((((uint16_t)sfr_data[2] << 8) | sfr_data[3]) & ~0x6000) | ((uint16_t)mode << 13));
+	reg_read_m(RTL8367_REG_MAX_LEN_CTRL);
+	REG_SET(RTL8367_REG_MAX_LEN_CTRL, ((((uint16_t)sfr_data[2] << 8) | sfr_data[3]) & ~0x0003) | mode);
+#else
 	REG_WRITE(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t) p << 8), (atoi_results_short >> 10) & 0xf, (atoi_results_short >> 2) & 0xff,
 		  ((atoi_results_short & 0x3) << 6) | ((atoi_results_short >> 8) & 0x3f), atoi_results_short & 0xff);
+#endif
 	write_char('\n');
 	return;
 
@@ -1256,10 +1306,14 @@ static void print_temperature(uint16_t reg)
 
 void parse_temp(void)
 {
+#if SOC_FAMILY == RTL836X
+	print_string("\nChip temperature: N/A\n");
+#else
 	print_string("\nChip temperature: ");
 	print_temperature(RTL837X_TM_RESULT);
 	print_string("At power-on:      ");
 	print_temperature(RTL837X_TM_RESULT_POWERON);
+#endif
 }
 
 
@@ -1691,9 +1745,14 @@ void parse_storm(void)
 	} while (*p != ' ' && *p != NUL);
 
 	if (cmd_compare(4, "pps")) {
+#if SOC_FAMILY == RTL836X
+		cmd_error("Storm pps not supported on RTL8367S, use kbps\n");
+		return;
+#else
 		if (!rate || rate > 0xfffff)
 			goto err;
 		storm_set(port, type, rate, 1);
+#endif
 	} else if (cmd_compare(4, "kbps")) {
 		if (!rate || rate > 10000000)
 			goto err;
@@ -2406,9 +2465,13 @@ void health_show(void) __banked
 	__xdata uint8_t i;
 
 	print_string("up ");
+#if SOC_FAMILY == RTL836X
+	print_long(rtl8367_uptime_secs);
+#else
 	reg_read_m(RTL837X_REG_SEC_COUNTER);
 	print_byte(sfr_data[0]); print_byte(sfr_data[1]);
 	print_byte(sfr_data[2]); print_byte(sfr_data[3]);
+#endif
 	print_string(" ticks ");
 	print_long(ticks);
 	print_string(" loops ");
