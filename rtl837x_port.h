@@ -84,5 +84,9 @@ vlan_ingress_mode_t port_ingress_filter_get(__xdata uint8_t port) __banked;
 void port_isolate(uint8_t port, __xdata uint16_t pmask) __banked;
 uint16_t port_isolation_get(uint8_t port) __banked;
 void port_l2_static_mgmt(__xdata uint8_t *mac, __xdata uint16_t vlan, __xdata bool remove_entry) __banked;
+#if SOC_FAMILY == RTL836X
+extern __xdata uint32_t rtl8367_mib_val;
+void rtl8367_mib_read(uint8_t port, __xdata uint8_t word_off) __banked;
+#endif
 
 #endif

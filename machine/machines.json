@@ -430,6 +430,11 @@
     "pcb": "PCB_SWTG018AS_V2_1_0_19030"
   },
   {
+    "machine": "TP_LINK_TL_SG105E_V5",
+    "friendly_name": "TP-Link TL-SG105E v5",
+    "pcb": "2030500978"
+  },
+  {
     "machine": "TP_LINK_TL_SG108S_M2",
     "friendly_name": "TP-Link TL-SG108S-M2",
     "pcb": "2000000873"

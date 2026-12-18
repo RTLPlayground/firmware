@@ -243,13 +243,24 @@ void send_basic_info(void)
 	str_code_to_html("\"," JSONQUOTE("build_date") ":\"");
 	str_code_to_html(BUILD_DATE);
 	str_code_to_html("\"," JSONQUOTE("uptime") ":\"0x");
+#if SOC_FAMILY == RTL836X
+	byte_to_html((uint8_t)(rtl8367_uptime_secs >> 24));
+	byte_to_html((uint8_t)(rtl8367_uptime_secs >> 16));
+	byte_to_html((uint8_t)(rtl8367_uptime_secs >> 8));
+	byte_to_html((uint8_t)rtl8367_uptime_secs);
+#else
 	reg_to_html_long(RTL837X_REG_SEC_COUNTER);
+#endif
 	str_code_to_html("\"," JSONQUOTE("hw_ver") ":\"");
 	str_code_to_html(machine.machine_name);
 	str_code_to_html("\"," JSONQUOTE("pcb_ver") ":\"");
 	str_code_to_html(MACHINE_PCB_INFO);
 	str_code_to_html("\"," JSONQUOTE("chip_temp") ":\"");
+#if SOC_FAMILY == RTL836X
+	str_code_to_html("N/A");
+#else
 	temp_to_html();
+#endif
 	str_code_to_html("\"," JSONQUOTE("flash_size") ":\"");
 	str_code_to_html(get_flash_size_str());
 
@@ -328,6 +339,38 @@ void send_vlan(uint16_t vlan)
 	char_to_html('}');
 }
 
+#if SOC_FAMILY == RTL836X
+static void u32_hex_to_html(void);
+static __xdata uint32_t mib_tmp;
+static __xdata uint16_t mib_lo;
+
+static void rtl8367_mib_load(uint8_t port, __xdata uint8_t word_off)
+{
+	rtl8367_mib_read(port, word_off);
+	mib_tmp = rtl8367_mib_val;
+}
+
+static void rtl8367_mib_acc(uint8_t port, __xdata uint8_t word_off)
+{
+	rtl8367_mib_read(port, word_off);
+	mib_tmp += rtl8367_mib_val;
+}
+
+static void rtl8367_pair_off(uint8_t port, __xdata uint8_t hi_off, __xdata uint8_t lo_off)
+{
+	if (hi_off == 0xff)
+		mib_tmp = 0;
+	else
+		rtl8367_mib_load(port, hi_off);
+	u32_hex_to_html();
+	if (lo_off == 0xff)
+		mib_tmp = 0;
+	else
+		rtl8367_mib_load(port, lo_off);
+	u32_hex_to_html();
+}
+#endif
+
 /* Send counters
  * Only accepts physical port 1..9.
  * Returns an error if the port physical don't exists.
@@ -343,6 +386,43 @@ bool send_counters(uint8_t phys_port)
 	dbg_string("sending counters\n"); dbg_byte(log_port);
 
 	char_to_html('[');
+#if SOC_FAMILY == RTL836X
+	static __xdata uint8_t ctr;
+	for (ctr = 0; ctr < 52; ctr++) {
+		str_code_to_html("\"0x");
+		switch (ctr) {
+		case 0:  rtl8367_pair_off(log_port, 2, 0); break;
+		case 1:  rtl8367_pair_off(log_port, 62, 60); break;
+		case 2:  rtl8367_mib_load(log_port, 16); u32_hex_to_html(); break;
+		case 3:  rtl8367_mib_load(log_port, 20); u32_hex_to_html(); break;
+		case 4:  rtl8367_mib_load(log_port, 22); u32_hex_to_html(); break;
+		case 5:  rtl8367_mib_load(log_port, 82); u32_hex_to_html(); break;
+		case 6:  rtl8367_mib_load(log_port, 84); u32_hex_to_html(); break;
+		case 7:  rtl8367_mib_load(log_port, 86); u32_hex_to_html(); break;
+		case 8:  rtl8367_pair_off(log_port, 78, 80); break;
+		case 11: rtl8367_pair_off(log_port, 74, 6); break;
+		case 13: rtl8367_pair_off(log_port, 0xff, 18); break;
+		case 15: rtl8367_pair_off(log_port, 0xff, 4); break;
+		case 16: rtl8367_pair_off(log_port, 0xff, 44); break;
+		case 17: rtl8367_pair_off(log_port, 0xff, 46); break;
+		case 18: rtl8367_pair_off(log_port, 0xff, 12); break;
+		case 19: rtl8367_pair_off(log_port, 0xff, 14); break;
+		case 21: rtl8367_pair_off(log_port, 48, 0xff); break;
+		case 22: rtl8367_pair_off(log_port, 50, 0xff); break;
+		case 23: rtl8367_pair_off(log_port, 52, 0xff); break;
+		case 24: rtl8367_pair_off(log_port, 54, 0xff); break;
+		case 25: rtl8367_pair_off(log_port, 56, 0xff); break;
+		case 26: rtl8367_pair_off(log_port, 58, 0xff); break;
+		case 46: mib_tmp = 0; rtl8367_mib_acc(log_port, 82); rtl8367_mib_acc(log_port, 84); rtl8367_mib_acc(log_port, 86); u32_hex_to_html(); break;
+		case 47: mib_tmp = 0; rtl8367_mib_acc(log_port, 16); rtl8367_mib_acc(log_port, 20); rtl8367_mib_acc(log_port, 22); u32_hex_to_html(); break;
+		case 48: mib_tmp = 0; rtl8367_mib_acc(log_port, 4); rtl8367_mib_acc(log_port, 6); rtl8367_mib_acc(log_port, 12); rtl8367_mib_acc(log_port, 14); u32_hex_to_html(); mib_tmp = 0; rtl8367_mib_acc(log_port, 74); rtl8367_mib_acc(log_port, 78); u32_hex_to_html(); break;
+		default: char_to_html('0'); break;
+		}
+		char_to_html('\"');
+		if (ctr != 51)
+			char_to_html(',');
+	}
+#else
 	for (uint8_t counter = 0; counter < 0x37; counter++) {
 		STAT_GET(counter, log_port);
 		str_code_to_html("\"0x");
@@ -351,6 +431,7 @@ bool send_counters(uint8_t phys_port)
 		if (counter != 0x36)
 			char_to_html(',');
 	}
+#endif
 	char_to_html(']');
 
 	return false;
@@ -366,6 +447,71 @@ void send_l2(uint16_t idx)
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("sending L2\n");
 	dbg_short(idx);
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t l2_addr, l2_found, l2_sts, l2_tout, l2_w[6];
+	static __xdata uint8_t l2_port, l2_lag, l2_left;
+	__bit l2_first = true;
+	l2_addr = idx & 0x0fff;
+	l2_left = L2_MAX_TRANSFER;
+	char_to_html('[');
+	while (l2_left && l2_addr < 0x0840) {
+		REG_SET(RTL8367_REG_TBL_ADDR, l2_addr);
+		REG_SET(RTL8367_REG_TBL_CTRL, 0x0034); /* method=3 (NextL2UC) | type=4 (L2) */
+		l2_tout = 2000;
+		do {
+			reg_read_m(RTL8367_REG_TBL_STATUS);
+			l2_sts = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		} while ((l2_sts & 0x2000) && --l2_tout);
+		if (!l2_tout || !(l2_sts & 0x1000)) /* hit bit */
+			break;
+		l2_found = (l2_sts & 0x07ff) | ((l2_sts & 0x4000) ? 0x0800 : 0);
+		if (l2_found < l2_addr || l2_found >= 0x0840)
+			break;
+		l2_addr = l2_found;
+		if (slen + 76 > TCP_OUTBUF_SIZE)
+			break;
+		for (uint8_t k = 0; k < 6; k++) {
+			reg_read_m(RTL8367_REG_TBL_RD0 + k);
+			l2_w[k] = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		}
+		if (!l2_first)
+			char_to_html(',');
+		l2_first = false;
+		str_code_to_html("{" JSONQUOTE("vlan") ":\"");
+		charhex_to_html((l2_w[3] >> 8) & 0x0f);
+		byte_to_html((uint8_t)l2_w[3]);
+		str_code_to_html("\"," JSONQUOTE("mac") ":\"");
+		byte_to_html((uint8_t)(l2_w[2] >> 8)); char_to_html(':');
+		byte_to_html((uint8_t)l2_w[2]); char_to_html(':');
+		byte_to_html((uint8_t)(l2_w[1] >> 8)); char_to_html(':');
+		byte_to_html((uint8_t)l2_w[1]); char_to_html(':');
+		byte_to_html((uint8_t)(l2_w[0] >> 8)); char_to_html(':');
+		byte_to_html((uint8_t)l2_w[0]);
+		if (l2_w[5] & 0x0020)
+			str_code_to_html("\"," JSONQUOTE("type") ":" JSONQUOTE("s") "," JSONQUOTE("port") ":");
+		else
+			str_code_to_html("\"," JSONQUOTE("type") ":" JSONQUOTE("l") "," JSONQUOTE("port") ":");
+		l2_port = ((l2_w[4] >> 8) & 0x07) | ((l2_w[3] & 0x8000) ? 8 : 0);
+		if (l2_port == CPU_LOGICAL_PORT)
+			itoa_html(CPU_PHYSICAL_PORT);
+		else if (l2_port <= MACHINE_MAX_PORT)
+			itoa_html(machine.log_to_phys_port[l2_port]);
+		else
+			itoa_html(0);
+		str_code_to_html("," JSONQUOTE("lag") ":");
+		l2_lag = port_lag_of(l2_port);
+		itoa_html(l2_lag == PORT_LAG_NONE ? 0 : l2_lag + 1);
+		str_code_to_html("," JSONQUOTE("idx") ":\"");
+		byte_to_html((uint8_t)(l2_addr >> 8));
+		byte_to_html((uint8_t)l2_addr);
+		char_to_html('"');
+		char_to_html('}');
+		l2_addr++;
+		l2_left--;
+	}
+	char_to_html(']');
+	return;
+#else
 	__xdata uint8_t entries_left = L2_MAX_TRANSFER;
 
 	do {
@@ -463,6 +609,7 @@ void send_l2(uint16_t idx)
 			break;
 	}
 	char_to_html(']');
+#endif
 }
 
 
@@ -471,10 +618,43 @@ void l2_delete(uint16_t idx)
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("L2 DELETE\n");
 	dbg_short(idx);
+	str_code_to_html("{\"result\":");
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t del_w[6];
+	REG_SET(RTL8367_REG_TBL_ADDR, idx);
+	REG_SET(RTL8367_REG_TBL_CTRL, 0x0014); /* method 1 (by addr), type 4 (L2), read */
+	do {
+		reg_read_m(RTL8367_REG_TBL_STATUS);
+	} while (sfr_data[2] & 0x20);
+	if (!(sfr_data[2] & 0x10)) {
+		char_to_html('0');
+	} else {
+		for (uint8_t k = 0; k < 6; k++) {
+			reg_read_m(RTL8367_REG_TBL_RD0 + k);
+			del_w[k] = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		}
+		if (uip_ethaddr.addr[0] == (uint8_t)(del_w[2] >> 8) && uip_ethaddr.addr[1] == (uint8_t)del_w[2] &&
+		    uip_ethaddr.addr[2] == (uint8_t)(del_w[1] >> 8) && uip_ethaddr.addr[3] == (uint8_t)del_w[1] &&
+		    uip_ethaddr.addr[4] == (uint8_t)(del_w[0] >> 8) && uip_ethaddr.addr[5] == (uint8_t)del_w[0]) {
+			char_to_html('0');
+		} else {
+			del_w[4] &= 0x87ff; /* clear age bits */
+			del_w[5] &= ~0x0020; /* clear nosalearn (static) */
+			for (uint8_t k = 0; k < 6; k++)
+				REG_SET(RTL8367_REG_TBL_WR0 + k, del_w[k]);
+			REG_SET(RTL8367_REG_TBL_CTRL, 0x000c); /* write L2 */
+			do {
+				reg_read_m(RTL8367_REG_TBL_STATUS);
+			} while (sfr_data[2] & 0x20);
+			char_to_html('1');
+		}
+	}
+	char_to_html('}');
+	return;
+#else
 	do {
 		reg_read(RTL837X_TBL_CTRL);
 	} while (SFR_DATA_0 & TBL_EXECUTE);
-	str_code_to_html("{\"result\":");
 	// First, search for the entry based on the index
 	reg_read_m(RTL837x_TBL_DATA_0);
 	sfr_data[1] &= 0xfc;
@@ -520,6 +700,7 @@ void l2_delete(uint16_t idx)
 		}
 	}
 	char_to_html('}');
+#endif
 }
 
 
@@ -528,6 +709,38 @@ void send_mirror(void)
 	dbg_string("send_mirror called\n");
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t mctrl, msrc, rxm, txm;
+	reg_read_m(RTL8367_REG_MIRROR_CTRL);
+	mctrl = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	reg_read_m(RTL8367_REG_MIRROR_SRC_MASK);
+	msrc = (((uint16_t)sfr_data[2] << 8) | sfr_data[3]) & RTL8367_FRONT_PORT_MASK;
+	rxm = (mctrl & 0x0200) ? msrc : 0;
+	txm = (mctrl & 0x0400) ? msrc : 0;
+	uint8_t mPort = (mctrl >> 4) & 0x0f;
+	if (mPort > MACHINE_MAX_PORT)
+		mPort = 0;
+	if (rxm | txm) {
+		str_code_to_html("{" JSONQUOTE("enabled") ":true," JSONQUOTE("mirrorPort") ":");
+	} else {
+		str_code_to_html("{" JSONQUOTE("enabled") ":false," JSONQUOTE("mirrorPort") ":");
+	}
+	itoa_html(machine.log_to_phys_port[mPort]);
+
+	str_code_to_html("," JSONQUOTE("mirror_rx") ":[");
+	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
+		if ((rxm >> i) & 1)
+			json_add_array_uint_item(machine.log_to_phys_port[i]);
+	}
+	str_code_to_html("]," JSONQUOTE("mirror_tx") ":[");
+	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
+		if ((txm >> i) & 1)
+			json_add_array_uint_item(machine.log_to_phys_port[i]);
+	}
+	char_to_html(']');
+	char_to_html('}');
+	return;
+#else
 	reg_read_m(RTL837x_MIRROR_CTRL);
 	uint8_t mPort = sfr_data[3];
 	if (mPort & 1) {
@@ -560,6 +773,7 @@ void send_mirror(void)
 
 	char_to_html(']');
 	char_to_html('}');
+#endif
 }
 
 
@@ -616,7 +830,11 @@ void send_lag(void)
 			char_to_html('"');
 		}
 		str_code_to_html("," JSONQUOTE("hash") ":\"");
+#if SOC_FAMILY == RTL836X
+		reg_read_m(RTL8367_REG_TRUNK_CTRL);
+#else
 		reg_read_m(RTL837X_TRK_HASH_CTRL_BASE + (l << 2));
+#endif
 		sfr_data_to_html();
 
 		char_to_html('"');
@@ -684,6 +902,35 @@ void send_eee(void)
 	dbg_string("send_eee called\nsending EEE status\n");
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 
+#if SOC_FAMILY == RTL836X
+	char_to_html('[');
+	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
+		static __xdata uint16_t eee_adv, eee_lp;
+		str_code_to_html("{" JSONQUOTE("port") ":");
+		itoa_html(machine.log_to_phys_port[i]);
+		str_code_to_html("," JSONQUOTE("isSFP") ":false," JSONQUOTE("advertised") ":[");
+		phy_read(i, PHY_MMD_AN, PHY_EEE_ADV);
+		eee_adv = SFR_DATA_U16;
+		if (eee_adv & PHY_EEE_BIT_1G)
+			json_add_array_string_item(JSONQUOTE("1G"));
+		if (eee_adv & PHY_EEE_BIT_100M)
+			json_add_array_string_item(JSONQUOTE("100M"));
+		str_code_to_html("]," JSONQUOTE("linkPartner") ":[");
+		phy_read(i, PHY_MMD_AN, PHY_EEE_LP_ABILITY);
+		eee_lp = SFR_DATA_U16;
+		if (eee_lp & PHY_EEE_BIT_1G)
+			json_add_array_string_item(JSONQUOTE("1G"));
+		if (eee_lp & PHY_EEE_BIT_100M)
+			json_add_array_string_item(JSONQUOTE("100M"));
+		str_code_to_html("]," JSONQUOTE("active") ":");
+		bool_to_json((eee_adv & eee_lp & (PHY_EEE_BIT_1G | PHY_EEE_BIT_100M)) != 0);
+		char_to_html('}');
+		if (i < MACHINE_MAX_PORT)
+			char_to_html(',');
+	}
+	char_to_html(']');
+	return;
+#else
 	reg_read_m(RTL8373_PHY_EEE_ABLTY);
 	uint8_t eee_ablty = sfr_data[3];
 
@@ -731,6 +978,7 @@ void send_eee(void)
 			char_to_html(',');
 	}
 	char_to_html(']');
+#endif
 }
 
 
@@ -742,6 +990,40 @@ void send_bandwidth(void)
 	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
 		str_code_to_html("{" JSONQUOTE("port") ":");
 		itoa_html(machine.log_to_phys_port[i]);
+#if SOC_FAMILY == RTL836X
+		static __xdata uint16_t bw_lo;
+		static __xdata uint8_t bw_hi;
+		reg_read_m(RTL8367_REG_IGBW_BASE + ((uint16_t)i << 5));
+		bw_lo = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		reg_read_m(RTL8367_REG_IGBW_BASE + 1 + ((uint16_t)i << 5));
+		bw_hi = sfr_data[3] & 1;
+		str_code_to_html("," JSONQUOTE("iLimited") ":");
+		bool_to_json(!(bw_hi && bw_lo == 0xffff));
+		bw_lo = (bw_lo >> 1) | (bw_hi ? 0x8000 : 0); /* 8 kbps -> 16 kbps units */
+		str_code_to_html("," JSONQUOTE("iBW") ":\"0x");
+		byte_to_html(0);
+		byte_to_html((uint8_t)(bw_lo >> 8));
+		byte_to_html((uint8_t)bw_lo);
+		str_code_to_html("\"," JSONQUOTE("iAction") ":");
+		reg_read_m(RTL8367_REG_PORT0_MISC_CFG + ((uint16_t)i << 5));
+		if (sfr_data[2] & 0x08) /* PORTn_MISC_CFG bit 11: INGRESSBW_FLOWCTRL */
+			str_code_to_html(JSONQUOTE("fc"));
+		else
+			str_code_to_html(JSONQUOTE("drop"));
+		reg_read_m(RTL8367_REG_EGBW_BASE + ((uint16_t)i << 1));
+		bw_lo = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+		reg_read_m(RTL8367_REG_EGBW_BASE + 1 + ((uint16_t)i << 1));
+		bw_hi = sfr_data[3] & 1;
+		str_code_to_html("," JSONQUOTE("eLimited") ":");
+		bool_to_json(!(bw_hi && bw_lo == 0xffff));
+		bw_lo = (bw_lo >> 1) | (bw_hi ? 0x8000 : 0);
+		str_code_to_html("," JSONQUOTE("eBW") ":\"0x");
+		byte_to_html(0);
+		byte_to_html((uint8_t)(bw_lo >> 8));
+		byte_to_html((uint8_t)bw_lo);
+		char_to_html('"');
+		char_to_html('}');
+#else
 		str_code_to_html("," JSONQUOTE("iLimited") ":");
 		reg_read_m(RTL837X_IGBW_PORT_CTRL + i * 4);
 		bool_to_json(sfr_data[1] & 0x10);
@@ -764,6 +1046,7 @@ void send_bandwidth(void)
 		byte_to_html(sfr_data[3]);
 		char_to_html('"');
 		char_to_html('}');
+#endif
 		if (i < MACHINE_MAX_PORT)
 			char_to_html(',');
 	}
@@ -774,7 +1057,10 @@ void send_bandwidth(void)
 
 void send_storm(void)
 {
-	__xdata uint8_t i, t, idx;
+	__xdata uint8_t i, t;
+#if SOC_FAMILY != RTL836X
+	__xdata uint8_t idx;
+#endif
 
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	char_to_html('[');
@@ -787,6 +1073,24 @@ void send_storm(void)
 			char_to_html('"');
 			str_code_to_html(http_storm_names[t]);
 			str_code_to_html("\":{" JSONQUOTE("enabled") ":");
+#if SOC_FAMILY == RTL836X
+			static __xdata uint16_t st_en, st_lo, st_reg;
+			static __xdata uint8_t st_hi;
+			reg_read_m(RTL8367_REG_STORM_EN_BASE + t);
+			st_en = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+			bool_to_json((st_en >> i) & 1);
+			st_reg = RTL8367_REG_STORM_METER_BASE + ((uint16_t)(8 + (i << 2) + t) << 1);
+			reg_read_m(st_reg);
+			st_lo = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+			reg_read_m(st_reg + 1);
+			st_hi = sfr_data[3] & 1;
+			str_code_to_html("," JSONQUOTE("unit") ":" JSONQUOTE("kbit/s") "," JSONQUOTE("rate") ":\"0x");
+			byte_to_html((uint8_t)(st_hi << 3) | (uint8_t)(st_lo >> 13));
+			byte_to_html((uint8_t)(st_lo >> 5));
+			byte_to_html((uint8_t)(st_lo << 3));
+			char_to_html('"');
+			char_to_html('}');
+#else
 			bool_to_json(reg_bit_test(RTL837X_STORM_CTRL + (t << 2), i));
 
 			str_code_to_html("," JSONQUOTE("unit") ":");
@@ -808,6 +1112,7 @@ void send_storm(void)
 			char_to_html('"');
 
 			char_to_html('}');
+#endif
 			if(t < STORM_TYPES-1)
 				char_to_html(',');
 		}
@@ -848,6 +1153,19 @@ void send_isolation(void)
 
 void linkspeed_to_json(uint8_t i)
 {
+#if SOC_FAMILY == RTL836X
+	reg_read_m(RTL8367_REG_PORT0_STATUS + i);
+	if (!(sfr_data[3] & RTL8367_PORT_LINK_BIT)) {
+		str_code_to_html("DOWN");
+		return;
+	}
+	switch (sfr_data[3] & 0x03) {
+		case 0: str_code_to_html("10M"); break;
+		case 1: str_code_to_html("100M"); break;
+		default: str_code_to_html("1000M"); break;
+	}
+	return;
+#else
 	uint8_t b = 0;
 	// Determine link state
 	reg_read_m(RTL837X_REG_LINKS_STS);
@@ -888,7 +1206,18 @@ void linkspeed_to_json(uint8_t i)
 			break;
 		}
 	}
+#endif
 }
+
+#if SOC_FAMILY == RTL836X
+static void u32_hex_to_html(void)
+{
+	byte_to_html((uint8_t)(mib_tmp >> 24));
+	byte_to_html((uint8_t)(mib_tmp >> 16));
+	byte_to_html((uint8_t)(mib_tmp >> 8));
+	byte_to_html((uint8_t)mib_tmp);
+}
+#endif
 
 void send_ports(void)
 {
@@ -979,6 +1308,28 @@ void send_ports(void)
 			char_to_html(']');
 		} else {
 			str_code_to_html("," JSONQUOTE("isSFP") ":false," JSONQUOTE("enabled") ":");
+#if SOC_FAMILY == RTL836X
+			phy_read(i, PHY_MMD31, 0xa610);
+			bool_to_json(!(SFR_DATA_U16 & 0x0800));
+			str_code_to_html("," JSONQUOTE("adv") ":[");
+
+			phy_read(i, PHY_MMD31, PHY_MMD31_GBCR);
+			if (SFR_DATA_U16 & 0x0200)
+				json_add_array_string_item(JSONQUOTE("1G"));
+
+			phy_read(i, PHY_MMD_AN, PHY_ANEG_ADV);
+			mib_lo = SFR_DATA_U16;
+			if (mib_lo & 0x0100)
+				json_add_array_string_item(JSONQUOTE("100M-FD"));
+			if (mib_lo & 0x0080)
+				json_add_array_string_item(JSONQUOTE("100M-HD"));
+			if (mib_lo & 0x0040)
+				json_add_array_string_item(JSONQUOTE("10M-FD"));
+			if (mib_lo & 0x0020)
+				json_add_array_string_item(JSONQUOTE("10M-HD"));
+
+			char_to_html(']');
+#else
 			phy_read(i, PHY_MMD31, 0xa610);
 			bool_to_json(SFR_DATA_8 == 0x20);
 			str_code_to_html("," JSONQUOTE("adv") ":[");
@@ -1005,10 +1356,22 @@ void send_ports(void)
 				json_add_array_string_item(JSONQUOTE("10M-HD"));
 
 			char_to_html(']');
+#endif
 		}
 		str_code_to_html("," JSONQUOTE("mtu") ":\"0x");
+#if SOC_FAMILY == RTL836X
+		reg_read_m(RTL8367_REG_SWC0);
+		uint16_t mtu;
+		switch ((sfr_data[2] >> 5) & 0x03) {
+		case 0: mtu = 1522; break;
+		case 1: mtu = 1536; break;
+		case 2: mtu = 1552; break;
+		default: mtu = 16000; break;
+		}
+#else
 		reg_read_m(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t) i << 8));
 		uint16_t mtu = SFR_DATA_U16 & 0x3fff;
+#endif
 		byte_to_html(mtu >> 8);
 		byte_to_html(mtu & 0xff);
 		char_to_html('"');
@@ -1041,6 +1404,23 @@ void send_traffic(void)
 
 		linkspeed_to_json(i);
 
+#if SOC_FAMILY == RTL836X
+		str_code_to_html("\"," JSONQUOTE("txG") ":\"0x");
+		mib_tmp = 0; rtl8367_mib_acc(i, 82); rtl8367_mib_acc(i, 84); rtl8367_mib_acc(i, 86);
+		u32_hex_to_html();
+		str_code_to_html("\"," JSONQUOTE("txB") ":\"0x");
+		mib_tmp = 0; rtl8367_mib_acc(i, 74); rtl8367_mib_acc(i, 78);
+		u32_hex_to_html();
+		str_code_to_html("\"," JSONQUOTE("rxG") ":\"0x");
+		mib_tmp = 0; rtl8367_mib_acc(i, 16); rtl8367_mib_acc(i, 20); rtl8367_mib_acc(i, 22);
+		u32_hex_to_html();
+		str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
+		mib_tmp = 0; rtl8367_mib_acc(i, 4); rtl8367_mib_acc(i, 6); rtl8367_mib_acc(i, 12); rtl8367_mib_acc(i, 14);
+		u32_hex_to_html();
+		str_code_to_html("\"," JSONQUOTE("macs") ":\"0x00000000");
+		char_to_html('"');
+		char_to_html('}');
+#else
 		STAT_GET(STAT_COUNTER_TX_PKTS, i);
 		str_code_to_html("\"," JSONQUOTE("txG") ":\"0x");
 		counter_to_html();
@@ -1061,6 +1441,7 @@ void send_traffic(void)
 		reg_to_html(RTL837X_L2_LRN_PORT_CONSTRT_CNT + (i << 2));
 		char_to_html('"');
 		char_to_html('}');
+#endif
 
 		if(slen > TCP_OUTBUF_SIZE - 200) {	//arbitrary TODO workout good number
 			dbg_string("send_traffic truncated");

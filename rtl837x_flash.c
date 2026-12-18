@@ -123,7 +123,11 @@ void flash_init(uint8_t enable_dio)
 	while(SFR_FLASH_EXEC_BUSY);
 
 	// Write 0 to status register
+#if SOC_FAMILY == RTL836X
+	SFR_FLASH_DUMMYCYCLES = 0;
+#else
 	SFR_FLASH_DUMMYCYCLES = 8;
+#endif
 	SFR_FLASH_MODEB = 0;
 	SFR_FLASH_TCONF = 0x19;
 	SFR_FLASH_CMD = CMD_WRITE_STATUS;

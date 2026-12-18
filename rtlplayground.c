@@ -116,7 +116,11 @@ extern __xdata uint8_t gpio_last_value[8];
 
 extern __xdata struct flash_region_t flash_region;
 
+#if SOC_FAMILY == RTL836X
+__code const uint8_t * __code const greeting = "\nA minimal prompt to explore the RTL8367S:\n";
+#else
 __code const uint8_t * __code const greeting = "\nA minimal prompt to explore the RTL8372:\n";
+#endif
 __code const uint8_t * __code const hex = "0123456789abcdef";
 
 __xdata uint8_t flash_buf[FLASH_BUF_SIZE];
@@ -204,6 +208,13 @@ struct nonq_frame {
 
 void isr_timer0(void) __interrupt(1)
 {
+#if SOC_FAMILY == RTL836X
+	/* 62.5 MHz / 12 / 200 Hz = 26042 -> reload 0x10000 - 26042 = 0x9A46 */
+	TH0 = 0x9a;
+	TL0 = 0x46;
+	ticks++;
+	tick_pending = 1;
+#endif
 }
 
 
@@ -251,6 +262,19 @@ void write_char_no_syslog(char c)
 			cmd_capture = 2;	/* out of room, httpd says so */
 	}
 
+#if SOC_FAMILY == RTL836X
+static __xdata uint16_t uart_wait;
+	uart_wait = 0xffff;
+	while (tx_buf_empty == 0 && --uart_wait);
+	if (c == '\n') {
+		tx_buf_empty = 0;
+		SBUF = '\r';
+		uart_wait = 0xffff;
+		while (tx_buf_empty == 0 && --uart_wait);
+	}
+	tx_buf_empty = 0;
+	SBUF = c;
+#else
 	do {
 	} while (tx_buf_empty == 0);
 	if (c =='\n') {
@@ -261,6 +285,7 @@ void write_char_no_syslog(char c)
 	}
 	tx_buf_empty = 0;
 	SBUF = c;
+#endif
 }
 
 void write_char(char c)
@@ -564,9 +589,18 @@ void isr_ext3(void) __interrupt(9)
 	EXIF &= 0xdf;	// Clear IRQ flag (bit 5) in EXIF
 }
 
-// Timer2: handles system tick.
+// Timer2: handles system tick (on RTL836X, Timer0 handles systick so Timer2 clocks UART0).
 void setup_timer2(void)
 {
+#if SOC_FAMILY == RTL836X
+	TMOD = (TMOD & 0xF0) | 0x01; /* Timer0: Mode 1 (16-bit) */
+	CKCON &= ~0x08;              /* Timer0 clock = F_SYS / 12 */
+	TH0 = 0x9a;
+	TL0 = 0x46;
+	ET0 = 1;
+	TR0 = 1;
+	return;
+#else
 	T2CON = 0x00; // Timer2: Mode 16-bit timer with auto-reload, disable the timer.
 
 	// Timer 2 clock select F_SYS / 12;
@@ -581,17 +615,37 @@ void setup_timer2(void)
 
 	// IP |= 0x20; // TEST: Make Timer 2 interrupt as high priority.
 	ET2 = 1; // Enable Timer2 interrupt.
-
-
+#endif
 }
 
+#if SOC_FAMILY == RTL836X
+#define RTL8367_BUS_RD_WAIT() do { \
+	do { \
+		__asm__("nop\nnop\nnop\nnop\nnop\nnop\nnop\nnop\nnop\nnop\nnop\n"); \
+	} while (SFR_EXEC_STATUS != 0); \
+} while (0)
+#define RTL8367_BUS_WR_WAIT() do { \
+	do { \
+		__asm__("nop\nnop\nnop\n"); \
+	} while (SFR_EXEC_STATUS != 0); \
+} while (0)
+#endif
 
 void reg_read(uint16_t reg_addr)
 {
+#if SOC_FAMILY == RTL836X
+	__bit saved_ea = EA;
+	EA = 0;
+	SFR_REG_ADDR_U16 = reg_addr;
+	SFR_EXEC_GO = SFR_EXEC_READ_REG;
+	RTL8367_BUS_RD_WAIT();
+	EA = saved_ea;
+#else
 	SFR_REG_ADDR_U16 = reg_addr;
 	SFR_EXEC_GO = SFR_EXEC_READ_REG;
 	do {
 	} while (SFR_EXEC_STATUS != 0);
+#endif
 	/* The result is now in SFR A4, A5, A6, A7 */
 }
 
@@ -601,6 +655,18 @@ void reg_read_m(uint16_t reg_addr)
 #ifdef REGDBG
 	if (EA) { write_char('r'); print_byte(reg_addr >> 8); print_byte(reg_addr); write_char(':'); }
 #endif
+#if SOC_FAMILY == RTL836X
+	__bit saved_ea = EA;
+	EA = 0;
+	SFR_REG_ADDR_U16 = reg_addr;
+	SFR_EXEC_GO = SFR_EXEC_READ_REG;
+	RTL8367_BUS_RD_WAIT();
+	sfr_data[0] = 0;
+	sfr_data[1] = 0;
+	sfr_data[2] = SFR_DATA_8;
+	sfr_data[3] = SFR_DATA_0;
+	EA = saved_ea;
+#else
 	SFR_REG_ADDR_U16 = reg_addr;
 	SFR_EXEC_GO = SFR_EXEC_READ_REG;
 	do {
@@ -609,6 +675,7 @@ void reg_read_m(uint16_t reg_addr)
 	sfr_data[1] = SFR_DATA_16;
 	sfr_data[2] = SFR_DATA_8;
 	sfr_data[3] = SFR_DATA_0;
+#endif
 #ifdef REGDBG
 	if (EA) { print_byte(sfr_data[0]);  print_byte(sfr_data[1]);  print_byte(sfr_data[2]);  print_byte(sfr_data[3]); write_char(' '); }
 #endif
@@ -617,11 +684,20 @@ void reg_read_m(uint16_t reg_addr)
 
 void reg_write(uint16_t reg_addr)
 {
-	/* Data to write must be in SFR A4, A5, A6, A7 */
+	/* Data to write must be in SFR A4, A5, A6, A7 (or A4:A5 on RTL836X) */
+#if SOC_FAMILY == RTL836X
+	__bit saved_ea = EA;
+	EA = 0;
+	SFR_REG_ADDR_U16 = reg_addr;
+	SFR_EXEC_GO = SFR_EXEC_WRITE_REG;
+	RTL8367_BUS_WR_WAIT();
+	EA = saved_ea;
+#else
 	SFR_REG_ADDR_U16 = reg_addr;
 	SFR_EXEC_GO = SFR_EXEC_WRITE_REG;
 	do {
 	} while (SFR_EXEC_STATUS != 0);
+#endif
 }
 
 
@@ -633,6 +709,16 @@ void reg_write_m(uint16_t reg_addr)
 		print_byte(sfr_data[0]);  print_byte(sfr_data[1]);  print_byte(sfr_data[2]);  print_byte(sfr_data[3]); write_char(' ');
 	}
 #endif
+#if SOC_FAMILY == RTL836X
+	__bit saved_ea = EA;
+	EA = 0;
+	SFR_REG_ADDR_U16 = reg_addr;
+	SFR_DATA_24 = sfr_data[2];
+	SFR_DATA_16 = sfr_data[3];
+	SFR_EXEC_GO = SFR_EXEC_WRITE_REG;
+	RTL8367_BUS_WR_WAIT();
+	EA = saved_ea;
+#else
 	SFR_REG_ADDR_U16 = reg_addr;
 	SFR_DATA_24 = sfr_data[0] ;
 	SFR_DATA_16 = sfr_data[1];
@@ -642,6 +728,7 @@ void reg_write_m(uint16_t reg_addr)
 	SFR_EXEC_GO = SFR_EXEC_WRITE_REG;
 	do {
 	} while (SFR_EXEC_STATUS != 0);
+#endif
 }
 
 
@@ -718,9 +805,26 @@ void sfr_set_zero(void) {
  */
 void get_random_32(void)
 {
+#if SOC_FAMILY == RTL836X
+	/* RTL8367S has no hardware RNG; mix xorshift32 with Timer0, ticks, and MAC. */
+	static __xdata uint32_t rng = 0;
+	if (!rng)
+		rng = 0x9e3779b9UL ^ ((uint32_t)uip_ethaddr.addr[3] << 16)
+			^ ((uint32_t)uip_ethaddr.addr[4] << 8) ^ uip_ethaddr.addr[5];
+	rng ^= ticks ^ ((uint32_t)TH0 << 8) ^ TL0;
+	rng ^= rng << 13;
+	rng ^= rng >> 17;
+	rng ^= rng << 5;
+	sfr_data[0] = (uint8_t)(rng >> 24);
+	sfr_data[1] = (uint8_t)(rng >> 16);
+	sfr_data[2] = (uint8_t)(rng >> 8);
+	sfr_data[3] = (uint8_t)rng;
+	return;
+#else
 	// In order to get a new random numner, this bit has to be set each time!
 	reg_bit_set(RTL837X_RLDP_RLPP, RLDP_RND_EN);
 	reg_read_m(RTL837X_RAND_NUM0);
+#endif
 }
 
 
@@ -883,6 +987,10 @@ void cpy_4(__xdata uint8_t dest[], __xdata uint8_t source[])
 
 void read_reg_timer(__xdata uint32_t * tmr)
 {
+#if SOC_FAMILY == RTL836X
+	*tmr = rtl8367_uptime_secs;
+	return;
+#else
 	uint8_t * val = (uint8_t *)tmr;
 	SFR_REG_ADDR_U16 = RTL837X_REG_SEC_COUNTER;
 	SFR_EXEC_GO = SFR_EXEC_READ_REG;
@@ -892,6 +1000,7 @@ void read_reg_timer(__xdata uint32_t * tmr)
 	*val++ = SFR_DATA_8;
 	*val++ = SFR_DATA_16;
 	*val = SFR_DATA_24;
+#endif
 }
 
 
@@ -915,8 +1024,14 @@ void tcpip_output(void)
 	FRAME->tx_seq = tx_seq++;
 	FRAME->chksum_flags = 0x07;    // Enable all checksums
 	FRAME->reserved_1[0] = 0x00; FRAME->reserved_1[1] = 0x00;
+#if SOC_FAMILY == RTL836X
+	FRAME->len = 0;
+	FRAME->reserved_2[0] = (uint8_t)(uip_len >> 8);
+	FRAME->reserved_2[1] = (uint8_t)(uip_len & 0xff);
+#else
 	FRAME->len = uip_len;
 	FRAME->reserved_2[0] = 0x00; FRAME->reserved_2[1] = 0x00;
+#endif
 
 	// For the management VLAN we insert an 802.1Q VLAN tag, but never into a
 	// CPU-tagged frame, where the ASIC expects its tag right behind the addresses
@@ -927,21 +1042,44 @@ void tcpip_output(void)
 		// to allow space to insert the dot 1Q tag
 		for (uint8_t i = 0; i < sizeof(struct q_frame) - DOT_1Q_TAG_SIZE; i++)
 			uip_buf[i] = uip_buf[i + DOT_1Q_TAG_SIZE];
+#if SOC_FAMILY == RTL836X
+		uint16_t tlen = uip_len + DOT_1Q_TAG_SIZE;
+		FRAME_Q->len = 0;
+		FRAME_Q->reserved_2[0] = (uint8_t)(tlen >> 8);
+		FRAME_Q->reserved_2[1] = (uint8_t)(tlen & 0xff);
+#else
 		FRAME_Q->len += DOT_1Q_TAG_SIZE;
+#endif
 		FRAME_Q->tpid = HTONS(0x8100);  // Change ether-type to Dot1Q
 		FRAME_Q->tci = HTONS(management_vlan);
 	}
 
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t tx_hi, tx_lo;
+	reg_read(0x1a53);
+	tx_hi = SFR_DATA_U16;
+	reg_read(0x1a52);
+	tx_lo = SFR_DATA_U16;
+	uint16_t ring_ptr = (tx_hi << 8) | tx_lo;
+#else
 	reg_read_m(RTL837X_REG_CPU_TX_CURR_PKT);
 	uint16_t ring_ptr = ((uint16_t)sfr_data[2]) << 8;
 	ring_ptr |= sfr_data[3];
+#endif
 
 	// Move data over from xmem buffer to ASIC side using DMA. A VLAN-tagged
 	// frame starts at uip_buf; an untagged frame retains four bytes of padding.
+#if SOC_FAMILY == RTL836X
+	if (frame_tagged)
+		nic_tx_packet(uip_buf, uip_len + DOT_1Q_TAG_SIZE, ring_ptr);
+	else
+		nic_tx_packet(uip_buf + VLAN_TAG_SIZE, uip_len, ring_ptr);
+#else
 	if (frame_tagged)
 		nic_tx_packet(uip_buf, FRAME_Q->len, ring_ptr);
 	else
 		nic_tx_packet(uip_buf + VLAN_TAG_SIZE, FRAME->len, ring_ptr);
+#endif
 
 	// New position of the ring-pointer on the NIC-side indicates number of bytes transmitted
 	reg_read_m(RTL837X_REG_NIC_TX_CURR_PKT);
@@ -958,12 +1096,27 @@ void handle_rx(void)
 	__xdata uint8_t budget = RX_BUDGET;
 
 	while (budget--) {
+#if SOC_FAMILY == RTL836X
+		static __xdata uint16_t rx_hi, rx_lo;
+		reg_read(0x1a05);
+		rx_hi = SFR_DATA_U16;
+		reg_read(0x1a04);
+		rx_lo = SFR_DATA_U16;
+		if (!(rx_hi | rx_lo))
+			break;
+		reg_read(0x1a51);
+		rx_hi = SFR_DATA_U16;
+		reg_read(0x1a50);
+		rx_lo = SFR_DATA_U16;
+		uint16_t ring_ptr = (rx_hi << 8) | rx_lo;
+#else
 		// Check the amount of data available on the NIC/ASIC side
 		reg_read(RTL837X_REG_NIC_RX_BUFF_DATA);
 		if (!SFR_DATA_U16)
 			break;
 		reg_read(RTL837X_REG_CPU_RX_CURR_PKT);
 		uint16_t ring_ptr = SFR_DATA_U16;
+#endif
 		ring_ptr <<= 3;
 		if (!nic_rx_header(ring_ptr)) {
 			REG_SET(RTL837X_REG_NIC_RXCMD, 1);
@@ -993,7 +1146,24 @@ void handle_rx(void)
 		}
 #endif
 		REG_SET(RTL837X_REG_NIC_RXCMD, 1);
+#if SOC_FAMILY == RTL836X
+		uip_len = (((uint16_t)rx_headers[6]) << 8) | rx_headers[7];
+		/* RTL8367 delivers untagged CPU frames without a 4-byte 802.1Q tag;
+		 * uIP expects UIP_LLH_LEN (26 bytes: MAC + 8B RTL tag + 4B VLAN + EtherType). */
+		if (uip_len >= 22 && !(uip_buf[20] == 0x81 && uip_buf[21] == 0x00)) {
+			if (uip_len + 4 <= UIP_CONF_BUFFER_SIZE) {
+				for (uint16_t i = uip_len; i > 20; i--)
+					uip_buf[i + 3] = uip_buf[i - 1];
+				uip_buf[20] = 0x81;
+				uip_buf[21] = 0x00;
+				uip_buf[22] = 0x00;
+				uip_buf[23] = 0x01;
+				uip_len += 4;
+			}
+		}
+#else
 		uip_len = (((uint16_t)rx_headers[5]) << 8) | rx_headers[4];
+#endif
 
 		rx_packet_vlan = NTOHS(ETH_IN->vlan_tag.vlan) & 0x0fff;
 
@@ -1139,6 +1309,9 @@ void handle_button(void)
 
 void check_links(void)
 {
+#if SOC_FAMILY == RTL836X
+	return;
+#else
 	reg_read(RTL837X_REG_LINKS_89);
 	__xdata uint8_t linkbits_p89 = SFR_DATA_0;
 
@@ -1208,16 +1381,24 @@ void check_links(void)
 				sds_pcs_config(sds, change_sds[sds], true);
 		}
 	}
+#endif
 }
 
 
 //
 // An idle function that sleeps for 1 tick and does all the house-keeping
 //
+#if SOC_FAMILY == RTL836X
+__xdata uint32_t rtl8367_uptime_secs = 0;
+#endif
+
 static void handle_tick(void)
 {
 	if (timer_expired(&second)) {
 		timer_reset(&second);
+#if SOC_FAMILY == RTL836X
+		rtl8367_uptime_secs++;
+#else
 		reg_read_m(RTL837X_REG_SEC_COUNTER);
 		uint8_t v = sfr_data[3];
 #ifdef DEBUG
@@ -1246,6 +1427,7 @@ static void handle_tick(void)
 		// Check for button presses once a second
 		handle_button();
 		link_irq = 1;
+#endif
 		// Age the ARP cache: uip_arp_timer() expects a 10 s cadence
 		if (++arp_age_secs >= 10) {
 			arp_age_secs = 0;
@@ -1293,6 +1475,9 @@ void idle(void)
 	if (tick_pending) {
 		tick_pending = 0;
 		handle_tick();
+#if SOC_FAMILY == RTL836X
+		handle_rx();
+#endif
 	}
 	if (link_irq) {
 		link_irq = 0;
@@ -1309,11 +1494,22 @@ void idle(void)
 		rx_irq = 0;
 		handle_rx();
 		REG_SET(RTL837X_NIC_INT_STS, NIC_INT_RXIS);
+#if SOC_FAMILY == RTL836X
+		REG_SET(0x1202, NIC_INT_RXIS);
+		reg_read(0x1a05);
+		uint16_t rem = SFR_DATA_U16;
+		reg_read(0x1a04);
+		if (rem | SFR_DATA_U16)
+			rx_irq = 1;
+		else
+			EX1 = 1;
+#else
 		reg_read(RTL837X_REG_NIC_RX_BUFF_DATA);
 		if (SFR_DATA_U16)
 			rx_irq = 1;
 		else
 			EX1 = 1;
+#endif
 	}
 	health_phase(HEALTH_PH_RX);
 	if (cmd_available) {
@@ -1329,13 +1525,22 @@ void idle(void)
 
 void reset_chip(void)
 {
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL8367_REG_CHIP_RESET, 0x0011);
+#else
 	REG_SET(RTL837X_REG_RESET, 1);
+#endif
 	while(1);
 }
 
 
 void setup_external_irqs(void)
 {
+#if SOC_FAMILY == RTL836X
+	rx_irq = 1;
+	EX1 = 1;	// External IRQ 1: the NIC has received a packet
+	return;
+#else
 	REG_SET(RTL837X_ISR_SW_INT_MODE, 0x42);
 	REG_SET(RTL837X_ISR_INT_PORT_LINK_CHG, 0x3ff);
 	REG_SET(RTL837X_IMR_INT_PORT_LINK_STS_CHG, 0x3ff);
@@ -1349,6 +1554,7 @@ void setup_external_irqs(void)
 	EX2 = 1;	// External IRQ 2 enable: bit EIE.0
 	EX3 = 1;	// External IRQ 3 enable: bit EIE.1
 	PX3 = 1;	// Set EIP.1 = 1: External IRQ 3 set to high priority
+#endif
 }
 
 
@@ -1357,6 +1563,19 @@ void setup_external_irqs(void)
  */
 void setup_clock(void)
 {
+#if SOC_FAMILY == RTL836X
+	/* Exact early clock + UART0 pin-mux from TL-SG105E v5 stock bootloader */
+	PSBANK = 1;
+	REG_SET(0x1d25, 0x0040);
+	REG_SET(0x1d21, 0x0040);
+	REG_SET(0x1d1d, 0x0000);
+	REG_SET(0x1d32, 0x0004);
+	REG_SET(0x1d3f, 0x0100);
+	REG_SET(0x1336, 0x0041); /* 62.5 MHz DW8051 clock */
+	REG_SET(0x13a0, 0xffce); /* 38400 baud divisor at 62.5 MHz */
+	REG_SET(0x130c, 0x1470); /* bit 12 enables UART0 TX/RX pin-mux */
+	return;
+#else
 	reg_read_m(RTL837X_REG_HW_CONF);
 	sfr_mask_data(0, 0x30, 0);
 #if CLOCK_DIV != 0
@@ -1371,8 +1590,54 @@ void setup_clock(void)
 	reg_read_m(RTL837X_PIN_MUX_1);
 	sfr_mask_data(0, 0x1, 0x1);
 	reg_write_m(RTL837X_PIN_MUX_1);
+#endif
 }
 
+
+#if SOC_FAMILY == RTL836X
+static __xdata uint16_t ocp_tmp, ocp_reg, ocp_val;
+
+#define RTL8367_SFR_WR(r, v) do { \
+	__bit _ea = EA; EA = 0; \
+	SFR_REG_ADDR_U16 = (r); \
+	SFR_DATA_24 = (uint8_t)(((uint16_t)(v)) >> 8); \
+	SFR_DATA_16 = (uint8_t)((uint16_t)(v)); \
+	SFR_EXEC_GO = SFR_EXEC_WRITE_REG; \
+	RTL8367_BUS_WR_WAIT(); \
+	EA = _ea; \
+} while (0)
+
+#define RTL8367_SFR_RD(r) do { \
+	__bit _ea = EA; EA = 0; \
+	SFR_REG_ADDR_U16 = (r); \
+	SFR_EXEC_GO = SFR_EXEC_READ_REG; \
+	RTL8367_BUS_RD_WAIT(); \
+	EA = _ea; \
+} while (0)
+
+#define RTL8367_MAP_OCP(dev_id, reg) do { \
+	if ((dev_id) == 31 && (reg) == 0xa610) ocp_reg = 0xa400; \
+	else if ((dev_id) == 7 && (reg) == 0x0010) ocp_reg = 0xa408; \
+	else if ((dev_id) == 7 && (reg) == 0x0020) ocp_reg = 0; \
+	else if ((dev_id) == 7 && (reg) == 0x003c) ocp_reg = 0xa5d0; \
+	else if ((dev_id) == 7 && (reg) == 0x003d) ocp_reg = 0xa5d2; \
+	else if ((dev_id) == 31 && (reg) >= 0xa000) ocp_reg = (reg); \
+	else ocp_reg = 0; \
+} while (0)
+
+/* Inline macros keep phy_read/phy_write/phy_modify/phy_write_mask leaf functions so SDCC overlays their params in OSEG. */
+#define RTL8367_OCP_RD_RAW(phy_id) do { \
+	ocp_tmp = 0x2000 | ((ocp_reg >> 1) & 0x001f) | (((uint16_t)((phy_id) & 7)) << 5) | (((ocp_reg >> 6) & 0x000f) << 8); \
+	RTL8367_SFR_WR(RTL8367_REG_GPHY_OCP_PREFIX, ((ocp_reg >> 10) << 6) | (ocp_reg >> 10)); \
+	RTL8367_SFR_RD(ocp_tmp); \
+} while (0)
+
+#define RTL8367_OCP_WR_RAW(phy_id, v) do { \
+	ocp_tmp = 0x2000 | ((ocp_reg >> 1) & 0x001f) | (((uint16_t)((phy_id) & 7)) << 5) | (((ocp_reg >> 6) & 0x000f) << 8); \
+	RTL8367_SFR_WR(RTL8367_REG_GPHY_OCP_PREFIX, ((ocp_reg >> 10) << 6) | (ocp_reg >> 10)); \
+	RTL8367_SFR_WR(ocp_tmp, (v)); \
+} while (0)
+#endif
 
 /*
  * Write a register reg of multipule phys, using a mask to select them, in page page
@@ -1380,6 +1645,16 @@ void setup_clock(void)
  */
 void phy_write_mask(uint16_t phy_mask, uint8_t dev_id, uint16_t reg, uint16_t v)
 {
+#if SOC_FAMILY == RTL836X
+	RTL8367_MAP_OCP(dev_id, reg);
+	if (!ocp_reg)
+		return;
+	for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+		if (phy_mask & ((uint16_t)1 << p))
+			RTL8367_OCP_WR_RAW(p, v);
+	}
+	return;
+#else
 #ifdef REGDBG
 	print_string("P"); print_byte(phy_mask>>8); print_byte(phy_mask); print_byte(dev_id); write_char('.'); print_byte(reg>>8); print_byte(reg); write_char(':');
 	print_byte(v>>8); print_byte(v); write_char(' ');
@@ -1391,6 +1666,7 @@ void phy_write_mask(uint16_t phy_mask, uint8_t dev_id, uint16_t reg, uint16_t v)
 	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
 	do {
 	} while (SFR_EXEC_STATUS != 0);
+#endif
 }
 
 /*
@@ -1399,6 +1675,13 @@ void phy_write_mask(uint16_t phy_mask, uint8_t dev_id, uint16_t reg, uint16_t v)
  */
 void phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t v)
 {
+#if SOC_FAMILY == RTL836X
+	RTL8367_MAP_OCP(dev_id, reg);
+	if (phy_id > MACHINE_MAX_PORT || !ocp_reg)
+		return;
+	RTL8367_OCP_WR_RAW(phy_id, v);
+	return;
+#else
 	uint16_t phy_mask =  bit_mask[phy_id];
 #ifdef REGDBG
 	print_string("P"); print_byte(phy_mask>>8); print_byte(phy_mask); print_byte(dev_id); write_char('.'); print_byte(reg>>8); print_byte(reg); write_char(':');
@@ -1411,6 +1694,7 @@ void phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t v)
 	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
 	do {
 	} while (SFR_EXEC_STATUS != 0);
+#endif
 }
 
 
@@ -1421,6 +1705,15 @@ void phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t v)
  */
 void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
 {
+#if SOC_FAMILY == RTL836X
+	RTL8367_MAP_OCP(dev_id, reg);
+	if (phy_id > MACHINE_MAX_PORT || !ocp_reg) {
+		SFR_DATA_U16 = 0;
+		return;
+	}
+	RTL8367_OCP_RD_RAW(phy_id);
+	return;
+#else
 #ifdef REGDBG
 	print_string("p"); print_byte(phy_id); print_byte(dev_id); write_char('.'); print_byte(reg>>8); print_byte(reg); write_char(':');
 #endif
@@ -1435,6 +1728,7 @@ void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
 #ifdef REGDBG
 	print_byte(SFR_DATA_8); print_byte(SFR_DATA_0); write_char(' ');
 #endif
+#endif
 }
 
 /*
@@ -1447,6 +1741,15 @@ void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
  */
 void phy_modify(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t mask, uint16_t set)
 {
+#if SOC_FAMILY == RTL836X
+	RTL8367_MAP_OCP(dev_id, reg);
+	if (phy_id > MACHINE_MAX_PORT || !ocp_reg)
+		return;
+	RTL8367_OCP_RD_RAW(phy_id);
+	ocp_val = (SFR_DATA_U16 & ~mask) | set;
+	RTL8367_OCP_WR_RAW(phy_id, ocp_val);
+	return;
+#else
 	uint8_t smi_phy = dev_id << 3 | 2;
 
 	// Read the data
@@ -1472,14 +1775,20 @@ void phy_modify(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t mask, uin
 	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
 	do {
 	} while (SFR_EXEC_STATUS != 0);
+#endif
 }
 
 
 void set_sys_led_state(uint8_t state)
 {
+#if SOC_FAMILY == RTL836X
+	(void)state;
+	return;
+#else
 	reg_read_m(RTL837X_REG_LED_MODE);
 	sfr_mask_data(2, 0x03, state);
 	reg_write_m(RTL837X_REG_LED_MODE);
+#endif
 }
 
 
@@ -1506,6 +1815,17 @@ void set_sys_led_state(uint8_t state)
 #endif
 void setup_serial_timer1(void)
 {
+#if SOC_FAMILY == RTL836X
+	/* Exact TL-SG105E v5 UART0 setup: Timer 2 baud generator at 38400 bps (62.5 MHz) */
+	T2CON = 0x34;        /* RCLK=1, TCLK=1, TR2=1 */
+	RCAP2_U16 = 0xffce;  /* 62.5MHz / (32 * 50) = 39062 (~38400) */
+	SCON = 0x50;         /* Mode 1, REN=1 */
+	TI = 0;
+	RI = 0;
+	tx_buf_empty = 1;
+	ES = 1;
+	return;
+#else
 	// Timer 1: Mode 2: automatic reload
 	TMOD &= 0x0F;
 	TMOD |= 0x20; // Timer1: Mode2: Timer, 8-bit with auto-reload
@@ -1533,6 +1853,7 @@ void setup_serial_timer1(void)
 	tx_buf_empty = 1; // Set tx `serial buffer is empty`-software flag.
 
 	ES = 1; // Enable serial IRQ
+#endif
 }
 
 
@@ -1672,6 +1993,14 @@ void main(void)
 
 	machine_detected.isRTL8373 = 0;
 	machine_detected.isN = 0;
+#if SOC_FAMILY == RTL836X
+	REG_SET(RTL8367_REG_MAGIC_ID, 0x0249);
+	reg_read_m(RTL8367_REG_CHIP_ID);
+	REG_SET(RTL8367_REG_MAGIC_ID, 0x0000);
+	print_string("Detecting CPU: RTL8367S (ID ");
+	print_byte(sfr_data[2]); print_byte(sfr_data[3]);
+	print_string(")\n");
+#else
 	print_string("Detecting CPU: RTL837");
 	reg_read_m(RTL837X_REG_CHIP_ID);
 	if (sfr_data[1] == 0x73) { // Register was 0x8373xx00
@@ -1689,6 +2018,7 @@ void main(void)
 	if (machine.isRTL8373 != machine_detected.isRTL8373) {
 		print_string("INCORRECT MACHINE!");
 	}
+#endif
 
 	hardware_reset_external_phys();
 
@@ -1697,12 +2027,14 @@ void main(void)
 
 	// Set AUTONEG for SFP ports
 	sfp_speed[0] = sfp_speed[1] = SFP_SPEED_AUTO;
+#if SOC_FAMILY != RTL836X
 	// Reset NIC
 	reg_bit_set(RTL837X_REG_RESET, RESET_NIC_BIT);
 	do {
 		reg_read(RTL837X_REG_RESET);
 	} while (SFR_DATA_0 & (1 << RESET_NIC_BIT));
 	print_string("NIC reset\n");
+#endif
 
 	uip_ipaddr(&uip_hostaddr, ownIP[0], ownIP[1], ownIP[2], ownIP[3]);
 	uip_ipaddr(&uip_draddr, gatewayIP[0], gatewayIP[1], gatewayIP[2], gatewayIP[3]);
@@ -1720,6 +2052,14 @@ void main(void)
 		}
 	}
 	if (uip_ethaddr.addr[0] == 0xff) {  // no valid flash MAC -> generate locally-administered
+#if SOC_FAMILY == RTL836X
+		uip_ethaddr.addr[0] = 0x06;
+		uip_ethaddr.addr[1] = 0x83;
+		uip_ethaddr.addr[2] = 0x67;
+		uip_ethaddr.addr[3] = 0x10;
+		uip_ethaddr.addr[4] = 0x5e;
+		uip_ethaddr.addr[5] = 0x05;
+#else
 		reg_read_m(RTL837X_REG_CHIP_UUID);
 		uip_ethaddr.addr[0] = 0x06;  // LAA prefix
 		uip_ethaddr.addr[3] = sfr_data[0] ^ sfr_data[3];
@@ -1728,21 +2068,28 @@ void main(void)
 		reg_read_m(RTL837X_REG_CHIP_LOT_NO);
 		uip_ethaddr.addr[1] = sfr_data[0] ^ sfr_data[2];
 		uip_ethaddr.addr[2] = sfr_data[1] ^ sfr_data[3];
+#endif
 	}
 	print_string("Setting MAC to: ");
 	print_byte(uip_ethaddr.addr[0]); write_char(':'); print_byte(uip_ethaddr.addr[1]); write_char(':');
 	print_byte(uip_ethaddr.addr[2]); write_char(':'); print_byte(uip_ethaddr.addr[3]); write_char(':');
 	print_byte(uip_ethaddr.addr[4]); write_char(':'); print_byte(uip_ethaddr.addr[5]); write_char('\n');
 
+#if SOC_FAMILY != RTL836X
 	REG_SET(RTL837X_PIN_MUX_2, 0x0); // Disable pins for ACL
 	init_smi();
+#endif
 
 	rtl8373_revision();
 
+#if SOC_FAMILY != RTL836X
 	leds_setup();
+#endif
 	machine_custom_init();
 
+#if SOC_FAMILY != RTL836X
 	set_sys_led_state(SYS_LED_SLOW);
+#endif
 
 	rtl837x_init();
 	delay(1000);
@@ -1777,7 +2124,9 @@ void main(void)
 	nic_setup();
 	trap_init();
 	vlan_setup();
+#if SOC_FAMILY != RTL836X
 	port_l2_setup();
+#endif
 	igmp_setup();
 	bandwidth_setup();
 	uip_init();
@@ -1785,12 +2134,19 @@ void main(void)
 	httpd_init();
 	lldp_init();
 
+#if SOC_FAMILY == RTL836X
+	management_vlan = 0; // Untagged management until VLAN 1 egress is configured
+#else
 	management_vlan = 1; // Default management VLAN is 1
+#endif
 
+#if SOC_FAMILY != RTL836X
 	setup_i2c();
 	setup_sfp_gpio();
+#endif
 	print_string(greeting);
 
+#if SOC_FAMILY != RTL836X
 	print_string("\nClock register: ");
 	print_reg(0x6040);
 	print_string("\nRegister 0x7b20/RTL837X_REG_SDS_MODES: ");
@@ -1801,6 +2157,7 @@ void main(void)
 	port_stats_print();
 
 	early_boot_handle_button();
+#endif
 
 	execute_config();
 	// After the config so the entry lands in the final management VLAN
@@ -1812,7 +2169,9 @@ void main(void)
 	timer_set(&sfp_poll, SFP_TICK_STEP);
 	idle_ready = 1;
 
+#if SOC_FAMILY != RTL836X
 	set_sys_led_state(SYS_LED_ON);
+#endif
 
 	cmd_editor_init();
 

@@ -16,8 +16,13 @@
 #define RTCT_CTRL_DONE		0x8000
 #define RTCT_SRAM_ADDR		0xa436
 #define RTCT_SRAM_DATA		0xa438
+#if SOC_FAMILY == RTL836X
+#define RTCT_SRAM_STATUS	0x802a
+#define RTCT_SRAM_LEN		0x802c
+#else
 #define RTCT_SRAM_STATUS	0x8026
 #define RTCT_SRAM_LEN		0x8028
+#endif
 
 #define RTCT_ST_BUSY		0x01
 #define RTCT_ST_MISMATCH	0x06
@@ -60,8 +65,19 @@ __xdata uint16_t ct_len[4];
 
 void rtl_phy_cable_test_start(uint8_t port) __banked
 {
+#if SOC_FAMILY == RTL836X
+	static __xdata uint16_t ct_ctrl;
+	phy_write(port, PHY_MMD31, PHY_MMD31_FEDCR, BMCR_1G_FULL);
+	phy_read(port, PHY_MMD31, RTCT_CTRL);
+	ct_ctrl = SFR_DATA_U16 & 0x7fff;
+	phy_write(port, PHY_MMD31, RTCT_CTRL, ct_ctrl);
+	ct_ctrl |= 0x00f0;
+	phy_write(port, PHY_MMD31, RTCT_CTRL, ct_ctrl);
+	phy_write(port, PHY_MMD31, RTCT_CTRL, ct_ctrl | 0x0001);
+#else
 	phy_write(port, PHY_MMD31, PHY_MMD31_FEDCR, BMCR_1G_FULL);
 	phy_write(port, PHY_MMD31, RTCT_CTRL, RTCT_CTRL_START);
+#endif
 }
 
 bool rtl_phy_cable_test_get_status(uint8_t port) __banked
@@ -94,9 +110,14 @@ bool rtl_phy_cable_test_get_status(uint8_t port) __banked
 
 		phy_write(port, PHY_MMD31, RTCT_SRAM_ADDR, RTCT_SRAM_LEN + (ct_pair << 2));
 		phy_read(port, PHY_MMD31, RTCT_SRAM_DATA);
+#if SOC_FAMILY == RTL836X
+		// RTL8367S RTCT SRAM length is 1.25 cm/LSB (SDK /2 -> 2.5 cm), so >> 3 = 0.1 m.
+		ct_len[ct_pair] = SFR_DATA_U16 >> 3;
+#else
 		ct_len[ct_pair] = SFR_DATA_U16;
 		ct_len[ct_pair] = ct_len[ct_pair] > RTCT_LEN_ZERO ? ct_len[ct_pair] - RTCT_LEN_ZERO : 0;
 		ct_len[ct_pair] = ct_len[ct_pair] * 5 / RTCT_LEN_PER_50CM;
+#endif
 	}
 	return true;
 }
@@ -148,10 +169,12 @@ void cabletest_run(void) __banked
 		write_char('\n');
 		return;
 	}
+#if SOC_FAMILY != RTL836X
 	if (!machine_detected.isRTL8373 && (phy_settings.port < 4 || phy_settings.port > 7)) {
 		print_string("No cable test on this PHY\n");
 		return;
 	}
+#endif
 
 	// A test started on a port that is off never ends and blocks the PHY until reset.
 	phy_read(phy_settings.port, PHY_MMD31, PHY_POWER);
@@ -187,6 +210,8 @@ void cabletest_tick(void) __banked
 	if (ct_state == CT_SILENCE) {
 		if (!timer_expired(&ct_timer))
 			return;
+#if SOC_FAMILY != RTL836X
+		// On RTL836X, PHY_POWER (0xa610) aliases BMCR (0xa400), which we just set to BMCR_PDOWN_1G_FULL.
 		phy_read(ct_port, PHY_MMD31, PHY_POWER);
 		if (SFR_DATA_U16 & PHY_POWER_OFF) {
 			phy_write(ct_port, PHY_MMD31, PHY_MMD31_FEDCR, ct_bmcr);
@@ -194,6 +219,7 @@ void cabletest_tick(void) __banked
 			print_string("Cable test aborted, port is off\n");
 			return;
 		}
+#endif
 		rtl_phy_cable_test_start(ct_port);
 		ct_polls = CT_POLLS;
 		timer_set(&ct_timer, CT_POLL_TICKS);

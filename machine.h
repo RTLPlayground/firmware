@@ -41,6 +41,7 @@
 	#include "machine/default_machine.h"
 #endif
 
+#define RTL8367 0x67
 #define RTL8370 0x70
 #define RTL8372 0x72
 #define RTL8373 0x73
@@ -58,7 +59,9 @@
 #endif
 
 #ifndef MACHINE_MAX_PORT
-#if MACHINE_CHIPSET == RTL8370
+#if MACHINE_CHIPSET == RTL8367
+#define MACHINE_MAX_PORT 4
+#elif MACHINE_CHIPSET == RTL8370
 #define MACHINE_MAX_PORT 7
 #else
 #define MACHINE_MAX_PORT 8
@@ -77,7 +80,7 @@
 #endif
 #if (MACHINE_CHIPSET == RTL8372) || (MACHINE_CHIPSET == RTL8373)
 #define SOC_FAMILY RTL837X
-#elif (MACHINE_CHIPSET == RTL8370 )
+#elif (MACHINE_CHIPSET == RTL8370) || (MACHINE_CHIPSET == RTL8367)
 #define SOC_FAMILY RTL836X
 #else
 #error "Unsupported MACHINE_CHIPSET is specified!"

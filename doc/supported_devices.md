@@ -73,6 +73,7 @@ The following devices have been tested and are fully working:
 | Sodola   | SL902-SWTGW215AS| Yes     | [PCB-SWTG024AS-V2.1.0_19023](devices/PCB-SWTG024AS-V2.1.0_19023.md)                   | 2M    | 5 + 1 |
 | Sodola   | SL902-SWTGW218AS| Yes     | [PCB-SWTG018AS-V2.1.0_19030](devices/PCB-SWTG018AS-V2.1.0_19030.md)                   | 2M    | 8 + 1 |
 | Steamemo | IG204-V1        | No      | [PB-2131](devices/PB-2131.md)                                               |       | 4 + 2 |
+| TP-Link  | TL-SG105E v5    | Yes     | [2030500978](devices/2030500978.md)                                                   | 2M    | 5 + 0 |
 | TP-Link  | TL-SG108S-M2    | No      | [2000000873](devices/2000000873.md)                                                   | 2M    | 8 + 0 |
 | TRENDnet | TEG-S562        | No      | [270-NB1-MS206B004A1_REV.A1](devices/270-NB1-MS206B004A1_REV.A1.md)                   | 2M    | 4 + 2 |
 | Vimin    | S250402-N       | No      | [SR-S25G2206F-N-V1.2](devices/SR-S25G2206F-N-V1.2.md)                                 | 2M    | 4 + 2 |
