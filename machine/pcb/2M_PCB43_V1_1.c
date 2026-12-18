@@ -1,6 +1,8 @@
 #define MACHINE_CHIPSET RTL8372
 #include "machine_defs.h"
 
+#include "rtl837x_ptp.h"
+
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	.mac_flash_offset = 0x1FC000,

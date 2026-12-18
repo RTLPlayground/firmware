@@ -47,7 +47,11 @@
 
 #define MACHINE_COMMON_SETTING \
 	.machine_name = FRIENDLY_NAME, \
-	.isRTL8373 = MACHINE_CHIPSET == RTL8373
+	.isRTL8373 = MACHINE_CHIPSET == RTL8373, \
+	.ptp[0].init = ptp_init, \
+	.ptp[0].read = ptp_read_time, \
+	.ptp[0].get = ptp_get_time, \
+	.ptp[0].set = ptp_set_time
 
 #define MACHINE_CUSTOM_INIT(body) \
     _Pragma("codeseg BANK2") \
