@@ -52,6 +52,7 @@ The following devices have been tested and are fully working:
 | Mercusys | MS108GS-M2      | No      | [2030501262](devices/2030501262.md)                                                   | 2M    | 8 + 0 |
 | MokerLink| 2G040210GSM     | Yes     | [2M-PCB43-V1.1](devices/2M-PCB43-V1.1.md)                                             |       | 4 + 2 |
 | MokerLink| 2G08110GSN      | No      | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 0.5M  | 8 + 1 |
+| MokerLink| POE-2G08110GS   | No      | [PCB-AFG-SWTG118ANS-V1.2-17459](devices/PCB-AFG-SWTG118ANS-V1.2-17459.md)             | 0.5M  | 8 + 1 |
 | MokerLink| POE-2G080110GS  | No      | [2M-PCB51-ML-V1.1](devices/2M-PCB51-ML-V1.1.md)                                       | 4M    | 8 + 1 |
 | MokerLink| ZX_SWTGW218AS   | Yes     | [PCB-SWTG118AS-V2.0-16029](devices/PCB-SWTG118AS-V2.0-16029.md)                       | 2M    | 8 + 1 |
 | Netcore  | GS9             | No      | [PB-2132](devices/PB-2132.md)                                                         | 4M    | 8 + 1 |
