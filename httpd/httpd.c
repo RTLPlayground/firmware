@@ -25,7 +25,7 @@ __xdata uint16_t session_timeout = SESSION_TIMEOUT_DEFAULT;
 #pragma constseg BANK1
 
 extern __xdata uint32_t second_counter;
-extern volatile __xdata uint8_t sfr_data[4];
+extern __xdata uint8_t sfr_data[4];
 extern __xdata uint8_t cmd_capture;	/* owned by rtlplayground.c, see write_char_no_syslog() */
 extern __code const uint8_t * __code const hex;
 extern __code const struct f_data f_data[];
