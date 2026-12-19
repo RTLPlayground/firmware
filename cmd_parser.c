@@ -457,6 +457,60 @@ static uint8_t name_char(uint8_t c)
 }
 
 
+// Returns the byte length of a valid UTF-8 sequence at p, or 0 if invalid.
+static uint8_t utf8_seq_len(__xdata const uint8_t *p)
+{
+	uint8_t c = p[0];
+
+	if (c < 0x80)
+		return 1;
+	if (c >= 0xc2 && c <= 0xdf)
+		return (p[1] & 0xc0) == 0x80 ? 2 : 0;
+	if (c >= 0xe0 && c <= 0xef) {
+		if ((p[1] & 0xc0) != 0x80 || (p[2] & 0xc0) != 0x80)
+			return 0;
+		if ((c == 0xe0 && p[1] < 0xa0) || (c == 0xed && p[1] >= 0xa0))
+			return 0;
+		return 3;
+	}
+	if (c >= 0xf0 && c <= 0xf4) {
+		if ((p[1] & 0xc0) != 0x80 || (p[2] & 0xc0) != 0x80
+		    || (p[3] & 0xc0) != 0x80)
+			return 0;
+		if ((c == 0xf0 && p[1] < 0x90) || (c == 0xf4 && p[1] >= 0x90))
+			return 0;
+		return 4;
+	}
+	return 0;
+}
+
+
+static void port_name_set(uint8_t port, __xdata uint8_t *src)
+{
+	__xdata uint8_t *dst = (__xdata uint8_t *)port_names[port];
+	uint8_t n = 0;
+
+	while (*src) {
+		uint8_t len = utf8_seq_len(src);
+
+		if (len > 1) {
+			if (n + len > PORT_NAME_SIZE - 1)
+				break;
+			while (len--)
+				dst[n++] = *src++;
+		} else {
+			uint8_t c = *src++;
+			if (len == 0 || c < 0x20 || c > 0x7e || c == '"' || c == '\\')
+				c = '.';
+			if (n >= PORT_NAME_SIZE - 1)
+				break;
+			dst[n++] = c;
+		}
+	}
+	dst[n] = NUL;
+}
+
+
 // Sets the management MAC from a "mac <aa:bb:cc:dd:ee:ff>" command (or prints
 // the current one with a bare "mac"). Refuses blank/multicast/all-zero-OUI
 // addresses so the running MAC stays reachable, and
@@ -942,12 +996,10 @@ void parse_port(void)
 		}
 		port_media_show(phy_settings.port);
 	} else if (cmd_compare(2, "name")) {
-		uint8_t i = 0;
-		while ( cmd_words_len > 3 && (i < PORT_NAME_SIZE-1) && (cmd_buffer[cmd_words_b[3] + i] != NUL) ) {
-			port_names[phy_settings.port][i] = name_char(cmd_buffer[cmd_words_b[3] + i]);
-			i++;
-		}
-		port_names[phy_settings.port][i] = NUL;
+		if (cmd_words_len > 3)
+			port_name_set(phy_settings.port, &cmd_buffer[cmd_words_b[3]]);
+		else
+			port_names[phy_settings.port][0] = NUL;
 		print_string("\nName set to: \"");
 		print_string_x(port_names[phy_settings.port]);
 		print_string("\"\n");

@@ -39,7 +39,7 @@ void cmd_editor_init(void) __banked
 void cmd_edit(void) __banked
 {
 	while (l != sbuf_ptr && !cmd_available) {
-		if (sbuf[l] >= ' ' && sbuf[l] < 127) { // A printable character, copy to command line
+		if (sbuf[l] >= ' ' && sbuf[l] != 127) { // Printable ASCII or a UTF-8 byte
 			// Reserve one byte for the terminating NUL written on Enter. When the
 			// line is full, drop the character but still fall through to advance the
 			// serial-ring read pointer below; a 'continue' here would spin forever.

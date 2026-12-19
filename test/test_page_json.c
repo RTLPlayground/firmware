@@ -223,6 +223,22 @@ static void t_status_macs(void)
 	CHECK(balanced(), "valid JSON");
 }
 
+static void t_port_names_utf8(void)
+{
+	printf("[test] port names keep UTF-8 bytes in JSON\n");
+	hw_reset(); out_reset();
+	strcpy(port_names[0], "\xe5\xae\xa2\xe5\x8e\x85");
+	strcpy(port_names[1], "A\"B\\C");
+	send_ports();
+	CHECK(has("\"name\":\"\xe5\xae\xa2\xe5\x8e\x85\""), "/ports.json keeps the UTF-8 bytes");
+	CHECK(has("\"name\":\"A.B.C\""), "/ports.json escapes JSON delimiters");
+	CHECK(balanced(), "valid JSON");
+	out_reset();
+	send_lldp();
+	CHECK(has("\"name\":\"\xe5\xae\xa2\xe5\x8e\x85\""), "/lldp.json keeps the UTF-8 bytes");
+	CHECK(balanced(), "valid JSON");
+}
+
 static void t_status_counters(void)
 {
 	printf("[test] /status.json prints 64-bit packet counters in full\n");
@@ -250,6 +266,7 @@ int main(void)
 	t_l2_page();
 	t_status_counters();
 	t_status_macs();
+	t_port_names_utf8();
 	t_config();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;
