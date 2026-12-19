@@ -32,8 +32,10 @@ SDCC_BANNER = $(if $(SDCC_REV),sdcc/ at $(SDCC_REV),$(SDCC_TOOLCHAIN)) ($(words 
 else
 SDCC_BANNER = system
 endif
+CC_PATH := $(or $(SDCC),$(realpath $(shell command -v "$(firstword $(CC))")))
 # Keep default constants in the fixed HOME code area.
 CC_FLAGS = -mmcs51 -I. -Imachine -Ihttpd -Iuip
+CHIPSET_CC_FLAGS =
 MACHINE_CC_FLAGS =
 ASM ?= sdas8051
 AFLAGS= -plosgff
@@ -89,7 +91,8 @@ ifneq ($(wildcard $(MACHINE_SRC)),)
 ifeq ($(strip $(MACHINE_CHIPSET)),)
 $(error MACHINE_CHIPSET is missing from $(MACHINE_SRC))
 endif
-	MACHINE_CC_FLAGS += -DMACHINE_CHIPSET=$(MACHINE_CHIPSET)
+	CHIPSET_CC_FLAGS = -DMACHINE_CHIPSET=$(MACHINE_CHIPSET)
+	MACHINE_CC_FLAGS += $(CHIPSET_CC_FLAGS)
 ifeq ($(strip $(FRIENDLY_NAME)),)
 $(error friendly_name is missing from $(MACHINE_DESCRIPTOR))
 endif
@@ -118,7 +121,7 @@ endif
 CONFIG_STAMP := $(BUILDDIR)/.config
 VERSION_HEADER := version.h
 
-GIT_VERSION := $(shell git rev-parse --short HEAD)
+GIT_VERSION := $(shell git rev-parse --short$(if $(filter firmware_all,$(MAKECMDGOALS)),=12) HEAD)
 ifeq ($(shell git status --porcelain --untracked-files=no),)
 else
 	GIT_VERSION := $(GIT_VERSION)-dirty
@@ -259,10 +262,21 @@ SRCS += \
 	uip/uip-neighbor.c \
 	uip/uip-split.c
 
-OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
+# Keep board definitions and files that use the generated HTML with each image.
+MACHINE_SRCS = $(MACHINE_SRC) $(MACHINE_INIT_SRC) html_data.c httpd/httpd.c httpd/page_impl.c
+OBJECT_DIR = $(BUILDDIR)
+FIRMWARE_CC = $(CC)
+ifeq ($(SHARE_CHIPSET_OBJECTS),1)
+OBJECT_DIR = output/.firmware-all/$(MACHINE_CHIPSET)
+ifneq ($(SDCC),)
+FIRMWARE_CC = $(CCACHE) $(CC)
+FIRMWARE_LINK_FLAGS = --no-linker-listing
+endif
+endif
+OBJS = $(foreach src,$(SRCS),$(if $(filter $(MACHINE_SRCS),$(src)),$(BUILDDIR),$(OBJECT_DIR))/$(src:.c=.rel))
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
-STARTUP_OBJ = $(BUILDDIR)/rtlplayground.rel
-DEPS := ${SRCS:%.c=$(BUILDDIR)/%.d}
+STARTUP_OBJ = $(OBJECT_DIR)/rtlplayground.rel
+DEPS = $(OBJS:.rel=.d)
 HTML := $(shell find html -name '*.html' -or -name '*.svg' -or -name '*.css' -or -name '*.ico')
 
 # Minified copy of the web UI sources, used as the fileadder input.
@@ -330,7 +344,7 @@ CCFLAGS_STAMP := $(BUILDDIR)/.ccflags
 FORCE:
 
 $(CCFLAGS_STAMP): FORCE | create_build_dir
-	@echo '$(CC_FLAGS) $(MACHINE_CC_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_FLAGS) $(MACHINE_CC_FLAGS)' > $@
+	@echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS) $(FIRMWARE_LINK_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(ASM) $(AFLAGS) $(FIRMWARE_LINK_FLAGS)' > $@
 
 # The same for $(CONFIG): its path is stamped so switching to a config file
 # older than the image still rebuilds it, while $(CONFIG) itself as a normal
@@ -339,7 +353,22 @@ $(CONFIG_STAMP): FORCE | create_build_dir
 	@echo '$(CONFIG)' | cmp -s - $@ 2>/dev/null || echo '$(CONFIG)' > $@
 
 $(BUILDDIR)/%.rel: %.c $(CCFLAGS_STAMP) | create_build_dir html_data.h
-	$(CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
+	$(FIRMWARE_CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
+
+ifeq ($(SHARE_CHIPSET_OBJECTS),1)
+CHIPSET_CCFLAGS_STAMP = $(OBJECT_DIR)/.ccflags
+$(CHIPSET_CCFLAGS_STAMP): FORCE
+	@mkdir -p "$(@D)"
+	@echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' | cmp -s - $@ 2>/dev/null || echo '$(CC_PATH) $(CC) $(CC_FLAGS) $(CHIPSET_CC_FLAGS)' > $@
+
+$(filter $(OBJECT_DIR)/%,$(OBJS)): $(OBJECT_DIR)/%.rel: %.c $(CHIPSET_CCFLAGS_STAMP) | create_build_dir html_data.h
+	@mkdir -p "$(@D)"
+	$(FIRMWARE_CC) -MMD $(CC_FLAGS) $(CHIPSET_CC_FLAGS) -o $@ -c $<
+
+$(OBJS) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel: $(CC_PATH)
+endif
+
+$(OBJECT_DIR)/cmd_parser.rel $(BUILDDIR)/httpd/page_impl.rel $(OBJECT_DIR)/rtl837x_lldp.rel: $(VERSION_HEADER)
 
 ifneq ($(strip $(MACHINE_DESCRIPTOR)),)
 $(BUILDDIR)/machine/pcb/$(MACHINE_PCB_NAME).rel: $(MACHINE_DESCRIPTOR)
@@ -351,7 +380,7 @@ $(BUILDDIR)/%.rel: %.asm $(CCFLAGS_STAMP) | create_build_dir
 
 # Keep the reset vector first in HOME and append the machine descriptor last.
 $(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACHINE_OBJ),$(OBJS)) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel $(MACHINE_OBJ)
-	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-r -o $@ $^
+	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) $(FIRMWARE_LINK_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-r -o $@ $^
 
 $(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
 	objcopy --input-target=ihex -O binary $< $@
@@ -371,9 +400,27 @@ $(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
 .PHONY: clean distclean all $(SUBDIRS) $(SUBDIRSCLEAN) create_build_dir
 .DELETE_ON_ERROR:
 
-# Every machine description is checked by compiling its selected PCB source.
 MACHINE_DEFS := $(shell jq -er 'if type == "array" then .[].machine else error("expected an array") end' $(MACHINE_REGISTRY))
 
+.PHONY: firmware_all firmware_verify
+firmware_all: OUTPUT_DIR = output/firmware
+firmware_all: $(MACHINE_REGISTRY)
+	@test -n "$(MACHINE_DEFS)" || { echo "ERROR: No machine entries found in $(MACHINE_REGISTRY)." >&2; exit 1; }
+	@test -n "$(GIT_VERSION)" || { echo "ERROR: Cannot determine firmware revision. Set GIT_VERSION or build from Git." >&2; exit 1; }
+	@mkdir -p -- "$(OUTPUT_DIR)"
+	@set -e; \
+	for machine in $(MACHINE_DEFS); do \
+		$(MAKE) firmware_verify MACHINE="$$machine" GIT_VERSION="$(GIT_VERSION)" SHARE_CHIPSET_OBJECTS=1 \
+			OUTPUT="$(OUTPUT_DIR)/rtlplayground-$(GIT_VERSION)-$$machine.bin"; \
+	done
+	@set -- "$(OUTPUT_DIR)"/*.bin; \
+	test "$$#" -eq "$(words $(MACHINE_DEFS))" || { echo "ERROR: Expected $(words $(MACHINE_DEFS)) firmware images in $(OUTPUT_DIR). Use a clean output directory." >&2; exit 1; }; \
+	echo "Verified $$# firmware images in $(OUTPUT_DIR)."
+
+firmware_verify: all
+	tools/$(BUILDDIR)/crc_calculator --verify "$(OUTPUT)"
+
+# Every machine description is checked by compiling its selected PCB source.
 .PHONY: machine_check
 machine_check: $(SDCC) $(MACHINE_REGISTRY)
 	@mkdir -p $(BUILDDIR)/tmp
