@@ -17,6 +17,7 @@
 #pragma codeseg BANK2
 #pragma constseg BANK2
 
+extern __xdata uint32_t second_counter;
 extern volatile __xdata uint32_t ticks;
 extern __xdata uint8_t sfr_data[4];
 extern __xdata uint16_t management_vlan;
