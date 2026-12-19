@@ -43,7 +43,7 @@ make MACHINE=ZX-SWTG024AS_UNMANAGED
 
 Managed version:
 ```
-make MACHINE=ZX-SWTG024AS_MANAGED
+make MACHINE=ZX-SWTG024AS
 ```
 
 ### Ports
