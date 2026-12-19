@@ -448,5 +448,10 @@
     "machine": "KuWFi_HG0801XG_P",
     "friendly_name": "KuWfi HG0801XG-P",
     "pcb": "HG0801XG_V1_1"
+  },
+  {
+    "machine": "SODOLA_SL_SWTGW218AS",
+    "friendly_name": "Sodola SL-SWTGW218AS",
+    "pcb": "PCB_SWTG118AS_V2_1_17462"
   }
 ]
