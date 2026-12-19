@@ -1177,7 +1177,8 @@ static void stp_ent_reset(uint8_t e) __reentrant
 		stp_state_set(e, STP_FORWARDING);
 	} else {
 		stp_state_set(e, STP_DISCARDING);
-		port_timers[e] = FWD_TICKS;
+		if ((stp_link_now >> e) & 1)
+			port_timers[e] = FWD_TICKS;
 	}
 }
 
