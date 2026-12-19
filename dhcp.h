@@ -12,6 +12,7 @@
 #define DHCP_DISCOVER_SENT	2
 #define DHCP_REQUEST_SENT	3
 #define DHCP_LEASING		4
+#define DHCP_OFFERED		5
 
 void dhcp_start(void) __banked;
 void dhcp_stop(void) __banked;
@@ -21,6 +22,7 @@ void dhcp_callback(uint16_t lport) __banked;
 
 struct dhcp_state {
 	uint8_t state;
+	uint8_t bound;		// an ACK has set uip_hostaddr
 	uint32_t transaction_id;
 	uint16_t dhcp_timer;
 	uint16_t opt_ptr;
