@@ -299,6 +299,7 @@ var LANG = {
         sy_console: "Console",
         sy_cmd: "CLI command...",
         sy_send: "Send",
+        sy_big: "Enlarge",
         sy_startup: "Startup configuration",
         sy_replayed: "replayed on every boot",
         sy_reload: "Reload from flash",
@@ -631,6 +632,7 @@ var LANG = {
         sy_console: "コンソール",
         sy_cmd: "CLI コマンド...",
         sy_send: "送信",
+        sy_big: "拡大",
         sy_startup: "起動設定",
         sy_replayed: "起動のたびに再実行されます",
         sy_reload: "フラッシュから再読み込み",
@@ -995,6 +997,7 @@ var LANG = {
         sy_console: "控制台",
         sy_cmd: "CLI 命令...",
         sy_send: "发送",
+        sy_big: "放大",
         sy_startup: "启动配置",
         sy_replayed: "每次启动时重新执行",
         sy_reload: "从 Flash 重新读取",
@@ -1326,6 +1329,7 @@ var LANG = {
         sy_console: "Consola",
         sy_cmd: "Comando de CLI...",
         sy_send: "Enviar",
+        sy_big: "Ampliar",
         sy_startup: "Configuración de inicio",
         sy_replayed: "reaplicada en cada arranque",
         sy_reload: "Recargar desde flash",
@@ -1773,6 +1777,7 @@ var LANG = {
         sy_console: "Console",
         sy_cmd: "Ligne de commande...",
         sy_send: "Envoyer",
+        sy_big: "Agrandir",
         sy_startup: "Configuration de démarrage",
         sy_replayed: "Rejouée à chaque redémarrage",
         sy_reload: "Recharger depuis la mémoire flash",
@@ -2162,6 +2167,7 @@ var LANG = {
         sy_console: "Konsole",
         sy_cmd: "CLI-Befehl...",
         sy_send: "Senden",
+        sy_big: "Vergrößern",
         sy_startup: "Startkonfiguration",
         sy_replayed: "wird bei jedem Start ausgeführt",
         sy_reload: "Aus dem Flash neu laden",
@@ -4957,14 +4963,35 @@ $("sy-pwapply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
+var syHist = [], syIdx = 0, syDraft = "";
+// filled from the C sources by tools/cli_help.py
+var SY_HELP = "@CLI_HELP@", SY_WORDS = "@CLI_WORDS@";
 $("sy-send").addEventListener("click", sysConsole);
+$("sy-big").addEventListener("click", function() {
+    var c = $("sy-concard");
+    if (c.classList.toggle("big")) c.scrollIntoView({block: "start"});
+});
 $("sy-cmd").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") sysConsole()
+    if (e.key === "Enter") return sysConsole();
+    if (e.key === "Tab" || e.key === "?") {
+        e.preventDefault();
+        if (e.key === "Tab") syComplete(this);
+        else syHelp(this.value.trim().split(/\s+/)[0]);
+        return;
+    }
+    var d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0, n = syIdx + d;
+    if (!d) return;
+    e.preventDefault();
+    if (n < 0 || n > syHist.length) return;
+    if (syIdx === syHist.length) syDraft = this.value;
+    this.value = (syIdx = n) < syHist.length ? syHist[n] : syDraft;
 });
 
 function sysConsole() {
     var c = $("sy-cmd").value.trim();
     if (!c) return;
+    if (syHist[syHist.length - 1] !== c) syHist.push(c);
+    syIdx = syHist.length;
     var out = $("sy-cout");
     api("/cmd", {
         method: "POST",
@@ -4981,6 +5008,49 @@ function sysConsole() {
         out.textContent += "> " + c + "\n" + e + "\n"
     });
     $("sy-cmd").value = "";
+}
+
+function syOut(s) {
+    var out = $("sy-cout");
+    out.textContent += s + "\n";
+    out.scrollTop = out.scrollHeight;
+}
+
+function syHelp(w) {
+    var h = typeof SY_HELP === "object" ? SY_HELP : {},
+        t = w ? Object.keys(h).filter(function(k) {
+            return k.indexOf(w) === 0
+        }).map(function(k) {
+            return h[k]
+        }).join("\n") : Object.keys(h).join(" ");
+    if (t) syOut(t);
+}
+
+// words at position i: those under the word before if it has any; none after
+// another keyword; else (after a value like a port) the ones under no keyword
+function syWords(ws, i, prev) {
+    var lv = ws[i - 1] || {}, up = ws[i - 2] || {}, has = Object.prototype.hasOwnProperty;
+    if (has.call(lv, prev)) return lv[prev];
+    return Object.keys(up).some(function(g) {
+        return up[g].indexOf(prev) >= 0
+    }) ? [] : lv[""] || [];
+}
+
+// TAB: complete the last word, list the choices if several, else the help
+function syComplete(el) {
+    var p = el.value.replace(/^\s+/, "").split(/\s+/), i = p.length - 1, w = p[i],
+        ws = (typeof SY_WORDS === "object" ? SY_WORDS : {})[p[0]] || [],
+        c = (i ? syWords(ws, i, p[i - 1]) : Object.keys(typeof SY_HELP === "object" ? SY_HELP : {}))
+        .filter(function(k) {
+            return k.indexOf(w) === 0
+        }), s = c[0];
+    if (!c.length) return syHelp(p[0]);
+    c.forEach(function(k) {
+        while (k.indexOf(s)) s = s.slice(0, -1);
+    });
+    if (c.length === 1) s += " ";
+    if (s.length > w.length) el.value = el.value.slice(0, el.value.length - w.length) + s;
+    else syOut(c.join(" "));
 }
 $("sy-reboot").addEventListener("click", function() {
     confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
@@ -5560,9 +5630,11 @@ window.addEventListener("hashchange", function() {
     pollInfo().catch(function() {});
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
-        if (x && x.split(/\r?\n/).some(function(l) {
-                return isConfCmd(l.trim())
-            })) setDirty(true);
+        syHist = x.split(/\r?\n/).map(function(l) {
+            return l.trim()
+        }).filter(Boolean);
+        syIdx = syHist.length;
+        if (syHist.some(isConfCmd)) setDirty(true);
     }).catch(function() {});
     showTab(id);
 })();

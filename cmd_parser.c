@@ -1505,7 +1505,7 @@ void parse_passwd(void)
 		session_init();
 		return;
 	}
-	cmd_error("Missing password\n");
+	cmd_error("passwd <password>\n");
 }
 
 
@@ -1782,7 +1782,7 @@ void parse_session(void)
 		 * 65535; a zero-second timeout is not useful either, so both
 		 * tests are needed. */
 		if (!atoi_short(cmd_words_b[1]) || !atoi_results_short) {
-			cmd_error("Must be 1-65535 s\n");
+			cmd_error("session [<1-65535>]\n");
 			return;
 		}
 		session_timeout = atoi_results_short;
@@ -1912,8 +1912,8 @@ void cmd_parser(void) __banked
 			parse_sfp();
 		} else if (cmd_compare(0, "stat")) {
 			port_stats_print();
-		} else if (cmd_compare(0, "flash") && cmd_words_len == 2) {
-			uint8_t c = cmd_buffer[cmd_words_b[1]];
+		} else if (cmd_compare(0, "flash")) {
+			uint8_t c = cmd_words_len == 2 ? cmd_buffer[cmd_words_b[1]] : 0;
 			if (c == 's') {
 				print_string("\nSECURITY REGISTERS\n");
 				// The following will only show something else than 0xff if it was programmed for a managed switch
@@ -1935,6 +1935,8 @@ void cmd_parser(void) __banked
 			} else if (c == 'u') {
 				print_string("\nUNIQUE ID (note: only 4 bytes are likely correct here!)\n");
 				flash_read_uid();
+			} else {
+				cmd_error("flash s|j|u\n");
 			}
 		} else if (cmd_compare(0, "port")) {
 			parse_port();
@@ -1998,7 +2000,7 @@ void cmd_parser(void) __banked
 					print_string("Setting netmask: ");
 					print_ip(ip); write_char('\n');
 				} else {
-					cmd_error("Invalid IP address\n");
+					cmd_error("netmask <ip-address>\n");
 				}
 			}
 			write_char('\n');
