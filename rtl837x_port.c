@@ -12,6 +12,7 @@
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
 #include "rtl837x_phy.h"
+#include "rtl837x_pins.h"
 #include "phy.h"
 #include "machine.h"
 
@@ -523,7 +524,8 @@ void port_stats_print(void) __banked
 		int8_t sds = port_to_sds(i);
 		if (sds >= 0 && machine.sds_settings[sds].usage == SDS_SFP) {
 			// An SFP Module
-			if (!gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect))
+			if (machine.sds_settings[sds].sds_settings_t.sfp.pin_detect == GPIO_NA ||
+			    !gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect))
 				print_string("SFP IN\t");
 			else
 				print_string("NO SFP\t");
