@@ -84,6 +84,7 @@ static __xdata uint8_t poe_wd_min[8];	// link watchdog per port, minutes (0 = of
 static __xdata uint8_t poe_wd_cnt[8];	// samples (POE_SAMPLE_SECS each) powered without link
 static __xdata uint8_t poe_wd_pending;	// ports switched off by the watchdog, to re-enable
 static __xdata uint8_t poe_wd_wait;	// seconds since the watchdog switched them off
+static __xdata int8_t poe_lport;	// logical port of the PoE port the watchdog checks
 #define POE_WD_MAX_MIN 40		// 40 min * 6 samples/min fits the 8-bit counter
 #define POE_WD_OFF_SECS 3
 
@@ -795,10 +796,11 @@ void poe_tick(void) __banked
 			print_string(" power off\n");
 		}
 		// Link watchdog: powered but no Ethernet link for poe_wd_min minutes.
-		// PoE port n is physical port n on these boards (link bit n).
-		if (poe_wd_min[poe_port_num] && poe_st_on) {
+		// PoE port n is front port n; the link bits are per logical port.
+		poe_lport = phys_to_log_port(poe_port_num + 1);
+		if (poe_wd_min[poe_port_num] && poe_st_on && poe_lport >= 0) {
 			reg_read_m(RTL837X_REG_LINKS_STS);
-			if ((sfr_data[1] >> poe_port_num) & 1) {
+			if ((sfr_data[1] >> poe_lport) & 1) {
 				poe_wd_cnt[poe_port_num] = 0;
 			} else if (++poe_wd_cnt[poe_port_num] >= poe_wd_min[poe_port_num] * 6) {
 				poe_wd_cnt[poe_port_num] = 0;
