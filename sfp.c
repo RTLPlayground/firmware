@@ -19,6 +19,7 @@
 #include "timer.h"
 
 extern __code const struct machine machine;
+extern __xdata uint8_t sfr_data[4];
 
 // SFP1 b0 = 1 => module missing, b1 = 1 => LOS;
 // SFP2 b4 = 1 => module missing, b5 = 1 => LOS;
@@ -33,6 +34,24 @@ __xdata uint8_t sfp_speed[2];
 __xdata uint8_t sfp_quirks[2];
 __xdata struct timer sfp_wake[2];
 __xdata uint8_t sfp_wake_pending[2];
+
+#define SFP_AUTO_MODE_COUNT 3
+#define SFP_AUTO_PROBE_TICKS (SYS_TICK_HZ * 5)
+
+/*
+ * An SFP cage without a module-detect pin is assumed populated. Without an
+ * EEPROM there is no rate to read from it, so follow sfp_speed (AUTO probes
+ * the SerDes rates in order) until a link comes up.
+ * There is no 5GBASE-R SerDes mode on this MAC: 5GBASE-T modules negotiate
+ * 5G inside the module while their host side remains 10GBASE-R.
+ */
+static __code const enum sds_modes sfp_auto_modes[SFP_AUTO_MODE_COUNT] = {
+	SDS_10GBASER, SDS_2500BASEX, SDS_1000BASEX
+};
+static __xdata uint8_t sfp_auto_mode[2];
+static __xdata struct timer sfp_auto_timer[2];
+
+static void sfp_probe_auto(uint8_t sds) __banked;
 
 
 __code enum sfp_quirk {
@@ -145,7 +164,7 @@ void sfp_apply_quirks(uint8_t sfp) __banked __reentrant
 }
 
 
-/* Inititalize SFP GPIOs */
+/* Initialize SFP GPIOs and start auto-rate ports that have no detect pin. */
 void setup_sfp_gpio(void) __banked
 {
 	for (uint8_t sfp = 0; sfp < 2; sfp++) {
@@ -154,6 +173,16 @@ void setup_sfp_gpio(void) __banked
 		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_detect);
 		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_los);
 		gpio_output_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_tx_disable, 0);
+		if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_detect == GPIO_NA) {
+			sfp_auto_mode[sfp] = SDS_10GBASER;
+			/* No detect pin: assume a module is present. */
+			sfp_pins_last &= ~(0x1 << (sfp << 2));
+			/* No LOS pin: treat the receiver as OK. */
+			if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_los == GPIO_NA)
+				sfp_pins_last &= ~(0x2 << (sfp << 2));
+			sds_pcs_config(sfp, sfp_auto_mode[sfp], true);
+			timer_set(&sfp_auto_timer[sfp], SFP_AUTO_PROBE_TICKS);
+		}
 	}
 }
 
@@ -205,7 +234,9 @@ void handle_sfp(void) __banked
 
 		__xdata uint8_t port = sds == 1 ? MAC_SDS1 : MAC_SDS0;
 
-		if (!gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect)) {
+		if (machine.sds_settings[sds].sds_settings_t.sfp.pin_detect == GPIO_NA) {
+			sfp_probe_auto(sds);
+		} else if (!gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect)) {
 			if (sfp_pins_last & (0x1 << (sds << 2))) {
 				sfp_pins_last &= ~(0x01 << (sds << 2));
 				print_string("\n<MODULE INSERTED>  port: "); print_phys_port(port); write_char('\n');
@@ -241,4 +272,73 @@ void handle_sfp(void) __banked
 			}
 		}
 	}
+}
+
+static uint8_t sfp_speed_to_mode(uint8_t speed)
+{
+	switch (speed) {
+		case SFP_SPEED_100M:
+			return SDS_100FX;
+		case SFP_SPEED_1G:
+			return SDS_1000BASEX;
+		case SFP_SPEED_2G5:
+			return SDS_2500BASEX;
+		case SFP_SPEED_10G:
+			return SDS_10GBASER;
+		default:
+			return 0xff;
+	}
+}
+
+static bool sfp_mac_link_up(uint8_t sds) __banked
+{
+	uint8_t port = sds ? MAC_SDS1 : MAC_SDS0;
+
+	/*
+	 * These are SDS_SFP ports, so init_smi() sets their MAC type to non-PHY.
+	 * The MAC link bit is therefore the link state seen by the rest of the
+	 * firmware, for every SerDes mode.
+	 */
+	reg_read_m(RTL837X_REG_LINKS_STS);
+	return (sfr_data[1 + (port >> 3)] & (1 << (port & 7))) != 0;
+}
+
+static uint8_t sfp_auto_next_mode(uint8_t mode)
+{
+	for (uint8_t i = 0; i < SFP_AUTO_MODE_COUNT; i++)
+		if (sfp_auto_modes[i] == mode)
+			return sfp_auto_modes[(i + 1) % SFP_AUTO_MODE_COUNT];
+	return sfp_auto_modes[0];
+}
+
+static void sfp_probe_auto(uint8_t sds) __banked
+{
+	if (sfp_speed[sds] != SFP_SPEED_AUTO) {
+		uint8_t mode = sfp_speed_to_mode(sfp_speed[sds]);
+		if (mode != 0xff && mode != sfp_auto_mode[sds]) {
+			sfp_auto_mode[sds] = mode;
+			sds_pcs_config(sds, mode, true);
+			timer_set(&sfp_auto_timer[sds], SFP_AUTO_PROBE_TICKS);
+		}
+		return;
+	}
+
+	if (sfp_mac_link_up(sds)) {
+		timer_restart(&sfp_auto_timer[sds]);
+		return;
+	}
+	if (!timer_expired(&sfp_auto_timer[sds]))
+		return;
+
+	sfp_auto_mode[sds] = sfp_auto_next_mode(sfp_auto_mode[sds]);
+	sds_pcs_config(sds, sfp_auto_mode[sds], true);
+	timer_set(&sfp_auto_timer[sds], SFP_AUTO_PROBE_TICKS);
+}
+
+/* Restart the AUTO probe at the top of the rate list. */
+void sfp_auto_restart(uint8_t sds) __banked
+{
+	sfp_auto_mode[sds] = SDS_10GBASER;
+	sds_pcs_config(sds, sfp_auto_mode[sds], true);
+	timer_set(&sfp_auto_timer[sds], SFP_AUTO_PROBE_TICKS);
 }

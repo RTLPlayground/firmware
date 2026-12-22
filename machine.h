@@ -123,11 +123,18 @@ enum phy_type {
 
 struct sfp_port
 {
-	uint8_t pin_detect; // gpio number 0-63, 0xFF = don't have it?
-	uint8_t pin_los; // gpio number 0-63, 0xFF = don't have it?
+	uint8_t pin_detect; // gpio number 0-63, 0xFF = no module-detect signal
+	uint8_t pin_los; // gpio number 0-63, 0xFF = no LOS signal
 	uint8_t pin_tx_disable; // gpio number 0-63, 0xFF = not present
-	uint8_t i2c; // I2C-bus, use the I2C-BUS-macro.
+	uint8_t i2c; // I2C-bus, use I2CBUS(); 0xFF = no module EEPROM
 };
+
+/*
+ * An SFP cage with pin_detect = 0xFF is assumed to have a module fitted and
+ * uses sfp_speed instead of an EEPROM rate. In AUTO mode it probes 10GBASE-R,
+ * 2500BASE-X and 1000BASE-X until a link comes up. An i2c value of 0xFF makes
+ * EEPROM reads fail without touching the I2C master.
+ */
 
 struct ext_phy
 {

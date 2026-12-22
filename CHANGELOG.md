@@ -20,6 +20,17 @@
     work, and the fitted T25S40 cannot be read in DIO mode on this board, so the
     target selects single-IO flash reads (`flash_sio`). New machine target
     `MACHINE_2G5F4_10G2_V1_01`, see `doc/devices/2G5F4_10G2_V1.01.md`.
+  - Support the H3C S1506FX (PCB marking `S1506FX VER.A`), an RTL8372N based
+    4x2.5G + 2xSFP+ managed switch with a 4 MB Winbond W25Q32JV flash. The SFP+
+    cages have no detect, LOS or EEPROM wiring and automatically probe 10GBASE-R,
+    2500BASE-X and 1000BASE-X. New machine target `MACHINE_H3C_S1506FX`, see
+    `doc/devices/S1506FX_VER.A.md`.
+
+- SFP+
+  - An SFP cage with no module-detect pin (`pin_detect = GPIO_NA`) and no EEPROM
+    bus (`i2c = GPIO_NA`) is assumed populated. In AUTO mode its SerDes tries
+    10GBASE-R, 2500BASE-X and 1000BASE-X and stays on the first mode that links.
+    Cages with a detect pin keep their existing module-detect/EEPROM logic.
 
 - Web UI
   - Compress the embedded assets (minify + gzip) and switch to a single-page layout. #315
