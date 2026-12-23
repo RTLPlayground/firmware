@@ -24,5 +24,6 @@
 #include <stdint.h>
 void leds_dump(void) __banked;
 void leds_setup(void) __banked;
+void leds_update_link_speed(void) __banked;
 
 #endif
