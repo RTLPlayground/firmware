@@ -1291,7 +1291,7 @@ uip_process(u8_t flag) __banked
      uip_appdata past uip_buf, and has a SYN's option walk read bytes that
      never arrived. */
   c = (BUF->tcpoffset >> 4) << 2;
-  if(c < UIP_TCPH_LEN || uip_len < c + UIP_IPH_LEN) {
+  if (c < UIP_TCPH_LEN || uip_len < c + UIP_IPH_LEN) {
     goto drop;
   }
 
