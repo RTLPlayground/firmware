@@ -136,7 +136,12 @@ void flash_write_bytes(uint8_t *ptr)
 const char *get_flash_size_str(void) { return "512 kB"; }
 void crc16_bank1(uint8_t *v) { (void)v; }
 static unsigned reset_calls;
-void reset_chip(void) { reset_calls++; }
+static enum reboot_reason reboot_reason;
+void schedule_reboot(enum reboot_reason reason)
+{
+	reset_calls++;
+	reboot_reason = reason;
+}
 void delay(uint16_t t) { (void)t; }
 void write_char(char c) { (void)c; }
 void write_char_no_syslog(char c) { (void)c; }
@@ -1117,7 +1122,8 @@ static void scenario_reset_after_ack(void)
 	CHECK(reset_calls == 0 && stream_contains("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"),
 	      "reset: the answer goes out before the switch resets");
 	client_ack(MSS_FULL);
-	CHECK(reset_calls == 1, "reset: the switch resets once the answer is acknowledged");
+	CHECK(reset_calls == 1 && reboot_reason == REBOOT_WEB,
+	      "reset: schedule a web reboot once the answer is acknowledged");
 
 	session_start(MSS_FULL);
 	strcpy(session_id, "0123456789ab");
@@ -1126,7 +1132,8 @@ static void scenario_reset_after_ack(void)
 	CHECK(reset_calls == 0 && stream_contains("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"),
 	      "reset: the answer goes out before a closing client resets");
 	client_send(TCP_FIN | TCP_ACK, NULL, 0);
-	CHECK(reset_calls == 1, "reset: a FIN carrying the acknowledgement resets as well");
+	CHECK(reset_calls == 1 && reboot_reason == REBOOT_WEB,
+	      "reset: a FIN carrying the acknowledgement schedules a web reboot");
 }
 
 static void scenario_fragmented_get_cookie(void)
