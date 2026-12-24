@@ -304,6 +304,7 @@ def create_machine_description(pcb_file, vendor, model):
     if DRY_RUN:
         print(f'Would {action} machine entry {mdl} in machine/machines.json.')
     else:
+        descriptions.sort(key=lambda x: x.get('machine'))
         with open(source, 'w', encoding='utf-8') as f:
             json.dump(descriptions, f, indent=2)
             f.write('\n')
