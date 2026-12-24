@@ -95,7 +95,6 @@ __xdata struct uip_eth_addr uip_ethaddr;
 volatile __xdata uint32_t ticks;
 __xdata uint8_t arp_age_secs;
 extern __xdata struct dhcp_state dhcp_state;
-__xdata uip_ipaddr_t dhcp_fallback_ip;
 
 #define STP_CATCH_UP 8
 #define SFP_TICK_STEP 10
@@ -1059,6 +1058,7 @@ void handle_tx(void)
 		 * source from uip_hostaddr after the callback returns, so swap it around the
 		 * poll only: the old address stays reachable if no server ever answers. */
 		if (dhcp_state.state != DHCP_OFF && !dhcp_state.bound && &uip_udp_conns[i] == dhcp_state.conn) {
+			__xdata uip_ipaddr_t dhcp_fallback_ip;
 			uip_ipaddr_copy(dhcp_fallback_ip, uip_hostaddr);
 			uip_ipaddr(&uip_hostaddr, 0,0,0,0);
 			uip_udp_periodic(i);
