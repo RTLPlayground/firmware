@@ -2647,6 +2647,20 @@ static void scen_cli_typo_keeps_setting(void)
 	check(stp_pflags[3] & STP_PF_ADMEDGE, "the edge setting survives a mistyped value");
 }
 
+static void scen_linkdown_stays_discarding(void)
+{
+	printf("73. a link-down port stays discarding after STP starts\n");
+	reset_all();
+	/* Keep port 0 unplugged (no link), advance past both forward delays. */
+	secs(35);
+	check_state(0, 1, "unplugged port stays discarding while link is down");
+	check(!(stp_pflags[0] & STP_PF_OPEREDGE), "unplugged port does not become operEdge");
+	/* Once carrier appears, it should arm forward delay and reach forwarding. */
+	links_set(1 << 0);
+	secs(35);
+	check_state(0, 3, "port forwards after link comes up");
+}
+
 int main(int argc, char **argv)
 {
 	verbose = argc > 1 && argv[1][0] == '-' ? (argv[1][1] == 'd' ? 2 : 1) : 0;
@@ -2721,6 +2735,7 @@ int main(int argc, char **argv)
 	scen_mikrotik_wire_capture();
 	scen_port_id_panel();
 	scen_cli_typo_keeps_setting();
+	scen_linkdown_stays_discarding();
 	if (failures) {
 		printf("\n%d check(s) failed\n", failures);
 		return 1;
