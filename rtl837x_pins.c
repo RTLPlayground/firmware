@@ -221,3 +221,4 @@ void gpio_set_pull_mode(uint8_t pin, uint8_t mode) __banked
 		break;
 	}
 }
+
