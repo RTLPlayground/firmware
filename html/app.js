@@ -2414,51 +2414,55 @@ function getText(p) {
 }
 
 var CONF_CMDS = [
-    /^ip\s+(\d{1,3}\.){3}\d{1,3}$/,
-    /^ip\s+dhcp$/,
-    /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
-    /^netmask\s+(\d{1,3}\.){3}\d{1,3}$/,
-    /^syslog\s+(on|off)$/,
-    /^syslog\s+ip\s+(\d{1,3}\.){3}\d{1,3}$/,
-    /^syslog\s+port\s+\d{1,5}$/,
-    /^session\s+\d{1,5}$/,
-    /^dns\s+server\s+(\d{1,3}\.){3}\d{1,3}(\s+(\d{1,3}\.){3}\d{1,3})?$/,
-    /^ntp\s+(on|off)$/,
-    /^ntp\s+server\s+[A-Za-z0-9.-]{1,47}$/,
-    /^ntp\s+interval\s+\d{1,4}$/,
-    /^ntp\s+timezone\s+[+-]?\d{1,2}(:\d{2})?$/,
-    /^ntp\s+dst\s+(off|eu|us)$/,
-    /^passwd\s+\S+$/, /^hostname\s+\S{1,23}$/,
-    /^vlan\s+\d+\s+(d|mgmt)$/m,
-    /^vlan\s+\d+(\s+[a-zA-Z]\w*)?(\s+\d+t?)*$/m,
-    /^pvid\s+\d+\s+\d+$/m,
-    /^ingress(\s+\d+[tua])+$/, /^ingress\s+[tua]$/,
-    /^port\s+\d+\s+(10m|100m|1g|2g5|5g|10g|auto|on|off)(\s+(half|full))?$/,
+    /^system\s+ip\s+static\s+(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/,
+    /^system\s+ip\s+dhcp$/,
+    /^system\s+ip\s+gateway\s+(\d{1,3}\.){3}\d{1,3}$/,
+    /^system\s+syslog\s+(on|off)$/,
+    /^system\s+syslog\s+server\s+(\d{1,3}\.){3}\d{1,3}$/,
+    /^system\s+syslog\s+port\s+\d{1,5}$/,
+    /^system\s+session-timeout\s+\d{1,5}$/,
+    /^system\s+dns\s+server\s+(\d{1,3}\.){3}\d{1,3}(\s+(\d{1,3}\.){3}\d{1,3})?$/,
+    /^system\s+ntp\s+(on|off)$/,
+    /^system\s+ntp\s+server\s+[A-Za-z0-9.-]{1,47}$/,
+    /^system\s+ntp\s+interval\s+\d{1,4}$/,
+    /^system\s+ntp\s+timezone\s+[+-]?\d{1,2}(:\d{2})?$/,
+    /^system\s+dst\s+(off|eu|us)$/,
+    /^system\s+password\s+\S+$/,
+    /^system\s+hostname\s+set\s+\S{1,23}$/,
+    /^vlan\s+\d+\s+(remove|create)$/m,
+    /^system\s+mgmt-vlan\s+set\s+\d+$/m,
+    /^vlan\s+\d+\s+name(\s+\S+)?$/m,
+    /^port\s+\d+\s+pvid\s+\d+$/m,
+    /^port\s+\d+\s+(untagged|tagged|remove-untagged|remove-tagged)\s+\d+$/m,
+    /^port\s+\d+\s+ingress-filter\s+(untagged|tagged|none)$/,
+    /^port\s+\d+\s+speed\s+(10m|100m|1g|2g5|5g|10g|auto)(\s+(half|full))?$/,
+    /^port\s+\d+\s+(up|down)$/,
     /^port\s+\d+\s+name(\s+\S+)?$/,
     /^port\s+\d+\s+lldp\s+(permit|block)+$/,
-    /^eee\s+(on|off)(\s+\d+)?(\s+(100m|1g|2g5))?$/,
-    /^mirror(\s+\d+)(\s+\d+[tr]?)+$/, /^mirror\s+off$/,
-    /^lag\s+[1-4](\s+\d+)+$/, /^lag\s+[1-4]\s+d$/,
+    /^port\s+\d+\s+eee\s+(disable|speed\s+(100m|1g|2g5|10g))$/,
+    /^port\s+\d+\s+mirror-from\s+ports(\s+\d+[tr]?)+$/,
+    /^port\s+\d+\s+mirror-from\s+none$/,
+    /^lag\s+[1-4]\s+static(\s+\d+)+$/,
+    /^lag\s+[1-4]\s+remove$/,
     /^lag\s+[1-4]\s+lacp(\s+\d+)+$/,
-    /^lag\s+[1-4]\s+lacp\s+off$/,
-    /^laghash\s+[1-4](\s+\w+)+$/,
-    /^isolate\s+\d+(\s+(off|\d+))+$/,
+    /^lag\s+[1-4]\s+hash(\s+\w+)+$/,
+    /^port\s+\d+\s+isolation\s+(off|limit-to(\s+\d+)+)$/,
     /^stp\s+(on|off)$/, /^stp\s+(prio|hello|maxage|fwd|txhold)\s+\d+$/,
     /^stp\s+version\s+(rstp|stp)$/,
     /^stp\s+pathcost\s+(long|short)$/,
     /^stp\s+bpdu\s+(filter|flood)$/,
-    /^stp\s+(port\s+\d+|lag\s+[1-4])\s+(on|off)$/,
-    /^stp\s+(port\s+\d+|lag\s+[1-4])\s+edge\s+(on|off|auto)$/,
-    /^stp\s+(port\s+\d+|lag\s+[1-4])\s+cost\s+\d+$/,
-    /^stp\s+(port\s+\d+|lag\s+[1-4])\s+prio\s+\d+$/,
-    /^stp\s+(port\s+\d+|lag\s+[1-4])\s+guard\s+(none|bpdu|root)$/,
-    /^stp\s+(port\s+\d+|lag\s+[1-4])\s+filter\s+(on|off)$/,
-    /^stp\s+(port\s+\d+|lag\s+[1-4])\s+p2p\s+(auto|on|off)$/,
-    /^igmp\s+(on|off)$/,
-    /^mtu\s+\d+\s+\d+$/,
-    /^lldp\s+(on|off)$/,
-    /^bw\s+(in|out)\s+\d+\s+\S+$/,
-    /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
+    /^(port\s+\d+|lag\s+[1-4])\s+stp\s+(on|off)$/,
+    /^(port\s+\d+|lag\s+[1-4])\s+stp-edge\s+(on|off|auto)$/,
+    /^(port\s+\d+|lag\s+[1-4])\s+stp-cost\s+(auto|\d+)$/,
+    /^(port\s+\d+|lag\s+[1-4])\s+stp-priority\s+\d+$/,
+    /^(port\s+\d+|lag\s+[1-4])\s+stp-guard\s+(none|bpdu|root)$/,
+    /^(port\s+\d+|lag\s+[1-4])\s+stp-filter\s+(on|off)$/,
+    /^(port\s+\d+|lag\s+[1-4])\s+stp-p2p\s+(auto|on|off)$/,
+    /^feature\s+igmp\s+(on|off)$/,
+    /^port\s+\d+\s+mtu\s+\d+$/,
+    /^feature\s+lldp\s+(on|off)$/,
+    /^port\s+\d+\s+bw\s+(in\s+(off|(fc|drop)\s+[0-9a-f]+)|out\s+(off|limit\s+[0-9a-f]+))$/,
+    /^port\s+\d+\s+storm\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
 ];
 
 function isConfCmd(line) {
@@ -3139,17 +3143,17 @@ function applyPort(i) {
         }
         cmds.push("port " + p.port + " name" + (name ? " " + name : ""));
     }
-    if (!en) cmds.push("port " + p.port + " off");
-    else if (p.isSFP) {
-        if (!p.enabled) cmds.push("port " + p.port + " on");
-        cmds.push("sfp " + S.sfpSlot[i] + " " + spd);
-    } else cmds.push("port " + p.port + " " + spd);
+    if(en) {
+        cmds.push("port " + p.port + " speed " + spd);
+    } else {
+        cmds.push("port " + p.port +" down");
+    }
     if (mtu && mtu !== S.mtu[i]) {
         if (mtu < 64 || mtu > 16383) {
             toast(t("pt_mtu_err"), "err");
             return;
         }
-        cmds.push("mtu " + p.port + " " + mtu);
+        cmds.push("port " + p.port + " mtu " + mtu);
     }
     postCmds(cmds).catch(function() {});
 }
@@ -3214,7 +3218,7 @@ function stpDhms(x) {
 }
 
 function stpPre(k) {
-    return k.charAt(0) === "L" ? "stp lag " + k.slice(1) + " " : "stp port " + k + " "
+    return k.charAt(0) === "L" ? "lag " + k.slice(1) + " " : "port " + k + " "
 }
 
 function stpBuild(ports) {
@@ -3285,7 +3289,7 @@ function stpBuild(ports) {
             text: t("stp_mcheck"),
             title: t("stp_mcheck_t"),
             onclick: function() {
-                postCmd(stpPre(p) + "mcheck").then(stpLoad).catch(function() {})
+                postCmd(stpPre(p) + "stp mcheck").then(stpLoad).catch(function() {})
             }
         }));
         var cr = ct.insertRow();
@@ -3416,13 +3420,13 @@ function stpApplyPort(p) {
     };
     var cmds = [],
         pre = stpPre(p);
-    if (!cur || w.edge !== cur.edge) cmds.push(pre + "edge " + w.edge);
-    if (!cur || w.cost !== cur.cost) cmds.push(pre + "cost " + w.cost);
-    if (!cur || w.prio !== cur.prio) cmds.push(pre + "prio " + w.prio);
-    if (!cur || w.guard !== cur.guard) cmds.push(pre + "guard " + w.guard);
-    if (!cur || w.filter !== cur.filter) cmds.push(pre + "filter " + w.filter);
-    if (!cur || w.p2p !== cur.p2p) cmds.push(pre + "p2p " + w.p2p);
-    if (!cur || w.en !== cur.en) cmds.push(pre + (w.en ? "on" : "off"));
+    if (!cur || w.edge !== cur.edge) cmds.push(pre + "stp-edge " + w.edge);
+    if (!cur || w.cost !== cur.cost) cmds.push(pre + "stp-cost " + (w.cost || "auto"));
+    if (!cur || w.prio !== cur.prio) cmds.push(pre + "stp-priority " + w.prio);
+    if (!cur || w.guard !== cur.guard) cmds.push(pre + "stp-guard " + w.guard);
+    if (!cur || w.filter !== cur.filter) cmds.push(pre + "stp-filter " + w.filter);
+    if (!cur || w.p2p !== cur.p2p) cmds.push(pre + "stp-p2p " + w.p2p);
+    if (!cur || w.en !== cur.en) cmds.push(pre + "stp " + (w.en ? "on" : "off"));
     delete $("sten" + p).closest("tr").dataset.dirty;
     if (!cmds.length) return;
     postCmds(cmds).then(stpLoad).catch(function() {});
@@ -3753,7 +3757,7 @@ function vlanFill() {
                             text: t("v_rename_t"),
                             onclick: function() {
                                 if (!validVlanName($("nvlrename").value)) return;
-                                postCmd(vlan2str(v.id, $("nvlrename").value, mySplit(l.dataset.t), mySplit(l.dataset.u))).then(function() {
+                                postCmd("vlan " + v.id + " name" + ($("nvlrename").value ? " " + $("nvlrename").value : "")).then(function() {
                                     closeModal();
                                     vlanRefresh()
                                 });
@@ -3778,7 +3782,7 @@ function vlanFill() {
                             confirmModal(t("v_del_q", {
                                 n: v.id
                             }), t("v_del_d"), function() {
-                                postCmd("vlan " + v.id + " d").then(vlanRefresh).catch(function() {});
+                                postCmd("vlan " + v.id + " remove").then(vlanRefresh).catch(function() {});
                             });
                         }
                     }));
@@ -3867,12 +3871,16 @@ function vlanLoad(vid) {
     });
 }
 
-function vlan2str(i, n, t, u) {
-    return ("vlan " + i + (n ? " " + n : "") + " " + t.map((x) => x + "t").concat(u).join(" ")).trim();
+function vlan2str(i, t, u, rt, ru) {
+    return t.map((x) => "port " + x + " tagged " + i)
+        .concat(u.map((x) => "port " + x + " untagged " + i),
+            rt.map((x) => "port " + x + " remove-tagged " + i),
+            ru.map((x) => "port " + x + " remove-untagged " + i)
+    );
 }
 
 function pvidcmd(i, p) {
-    return "pvid " + p + " " + i;
+    return "port " + p + " pvid " + i;
 }
 
 function mySplit(a) {
@@ -3889,6 +3897,8 @@ function vlanApply() {
     }
     var top_cmds = [],
         tail_cmds = [],
+        curTagged = [],
+        curUntagged = [],
         vlansPerPort = [],
         thisVlanInStructure = {
             id: vid,
@@ -3917,9 +3927,14 @@ function vlanApply() {
         var rowData = vlanRow.firstChild.firstChild.dataset,
             rowUntagged = mySplit(rowData.u),
             rowTagged = mySplit(rowData.t);
-        if (rowData.id == vid) continue;
+        if (rowData.id == vid) {
+            curTagged = rowTagged;
+            curUntagged = rowUntagged;
+            continue;
+        }
+        var rowRemoved = [];
         for (const newVlanPort of thisVlanInStructure.untagged) {
-            if (rowUntagged.includes("" + newVlanPort)) rowUntagged.splice(rowUntagged.indexOf("" + newVlanPort), 1);
+            if (rowUntagged.includes("" + newVlanPort)) rowRemoved = rowRemoved.concat(rowUntagged.splice(rowUntagged.indexOf("" + newVlanPort), 1));
         }
         for (const rut of rowUntagged) {
             vlansPerPort[rut].u.push(rowData.id);
@@ -3927,9 +3942,12 @@ function vlanApply() {
         for (const rt of rowTagged) {
             vlansPerPort[rt].t.push(rowData.id)
         }
-        top_cmds.push(vlan2str(rowData.id, rowData.name, rowTagged, rowUntagged));
+        top_cmds = top_cmds.concat(vlan2str(rowData.id, [], [], [], rowRemoved));
     }
-    tail_cmds.push(vlan2str(vid, vname, thisVlanInStructure.tagged, thisVlanInStructure.untagged));
+    function notMember(x) {
+        return !thisVlanInStructure.tagged.includes(+x) && !thisVlanInStructure.untagged.includes(+x)
+    }
+    tail_cmds = tail_cmds.concat(vlan2str(vid, thisVlanInStructure.tagged, thisVlanInStructure.untagged, curTagged.filter(notMember), curUntagged.filter(notMember)));
 
     for (p in vlansPerPort) {
         /*park all ports with only tagged membership*/
@@ -3942,7 +3960,7 @@ function vlanApply() {
     }
     if ($("vmgmtpromote").checked) {
         /*must be the last command*/
-        tail_cmds.push("vlan " + vid + " mgmt");
+        tail_cmds.push("system mgmt-vlan set " + vid);
     }
     var cmd = top_cmds.concat(tail_cmds);
     postCmd(cmd.join("\n"), true).then(function() {
@@ -4019,7 +4037,7 @@ function addVlan() {
     }
     var name = $("nvlname").value;
     if (!validVlanName(name)) return false;
-    var cmd = "vlan " + vid + (name ? " " + name : "");
+    var cmd = "vlan " + vid + (name ? " name " + name : " create");
     postCmd(cmd).then(function() {
         closeModal();
         vlanRefresh().then(function() {
@@ -4154,7 +4172,7 @@ $("l2refresh").addEventListener("click", function() {
 });
 $("l2flush").addEventListener("click", function() {
     confirmModal(t("l2_flush_q"), "", function() {
-        postCmd("l2 forget").then(function() {
+        postCmd("system mac-table clear").then(function() {
             setTimeout(l2Fetch, 500)
         }).catch(function() {});
     });
@@ -4220,7 +4238,7 @@ function mirrorLoad() {
 }
 $("mapply").addEventListener("click", function() {
     var mp = $("mport").value,
-        cmd = "mirror " + mp,
+        cmd = "port " + mp + " mirror-from ports",
         any = false;
     for (var p = 1; p <= S.n; p++) {
         if (String(p) === mp) continue;
@@ -4243,7 +4261,7 @@ $("mapply").addEventListener("click", function() {
     postCmd(cmd).then(mirrorLoad).catch(function() {});
 });
 $("moff").addEventListener("click", function() {
-    postCmd("mirror off").then(mirrorLoad).catch(function() {});
+    postCmd("port " + $("mport").value + " mirror-from none").then(mirrorLoad).catch(function() {});
 });
 tabHooks.mirror = {
     enter: function() {
@@ -4359,7 +4377,7 @@ $("isoapply").addEventListener("click", function() {
 
         if (isoArray(r).sort().join(",") === cur.sort().join(",")) continue;
 
-        var cmd = "isolate " + r;
+        var cmd = "port " + r + " isolation limit-to";
         for (var c = 1; c <= S.n; c++) {
             var b = isoBox(r, c);
             if (r === c || (b && b.checked)) cmd += " " + c;
@@ -4494,7 +4512,7 @@ function lagLoad() {
 
 function lagApply(g) {
     var lacp = $("lgm" + g).value === "lacp",
-        cmd = "lag " + g + (lacp ? " lacp" : ""),
+        cmd = "lag " + g + (lacp ? " lacp" : " static"),
         n = 0,
         pre = [];
     delete $("lgm" + g).closest(".card").dataset.dirty;
@@ -4503,17 +4521,16 @@ function lagApply(g) {
             cmd += " " + p;
             n++;
         }
-    if (!lacp && lacpCfg[g]) pre.push("lag " + g + " lacp off");
-    if (lacp && !n) cmd = "lag " + g + " lacp off";
+    if (lacp && !n) cmd = "lag " + g + " remove";
     if (!n && !lacp) {
         confirmModal(t("lag_clear_q", {
             n: g
         }), t("lag_clear_d"), function() {
-            postCmds(pre.concat(["lag " + g + " d"])).then(lagLoad).catch(function() {console.error("ERROR LOADING LAG")});
+            postCmds(pre.concat(["lag " + g + " remove"])).then(lagLoad).catch(function() {console.error("ERROR LOADING LAG")});
         });
         return;
     }
-    var hcmd = "laghash " + g,
+    var hcmd = "lag " + g + " hash",
         nh = 0;
     HASHF.forEach(function(f) {
         if ($("lg" + g + "h" + f).checked) {
@@ -4570,7 +4587,7 @@ function lldpLoad() {
 
 $("lldp_en").addEventListener("change", function() {
     var el = this;
-    postCmd("lldp " + (el.checked ? "on" : "off")).catch(function() {
+    postCmd("feature lldp " + (el.checked ? "on" : "off")).catch(function() {
         el.checked = !el.checked
     });
 });
@@ -4598,7 +4615,7 @@ function eeeLoad() {
                 h("input", {
                     type: "checkbox",
                     onchange: function() {
-                        postCmd("eee " + (this.checked ? "on" : "off") + " " + p.port)
+                        postCmd("port " + p.port + " eee " + (this.checked ? "speed 2g5" : "disable"))
                             .then(function() {
                                 setTimeout(eeeLoad, 300)
                             }).catch(function() {});
@@ -4689,17 +4706,16 @@ function bwApply(n) {
             toast(t("bw_in_err"), "err");
             return;
         }
-        cmds.push("bw in " + n + " " + ih);
-        cmds.push("bw in " + n + " " + $("bwm" + n).value);
-    } else cmds.push("bw in " + n + " off");
+        cmds.push("port " + n + " bw in " + $("bwm" + n).value + " " + ih);
+    } else cmds.push("port " + n + " bw in off");
     if ($("bwe" + n).checked) {
         var eh = bwHex(parseFloat($("bwev" + n).value));
         if (!eh) {
             toast(t("bw_out_err"), "err");
             return;
         }
-        cmds.push("bw out " + n + " " + eh);
-    } else cmds.push("bw out " + n + " off");
+        cmds.push("port " + n + " bw out limit " + eh);
+    } else cmds.push("port " + n + " bw out off");
     postCmds(cmds).then(bwLoad).catch(function(){});
 }
 var SC_TYPES = ["bcast", "mcast", "ucast", "umcast"],
@@ -4777,7 +4793,7 @@ function scApply(n) {
             }
             want = x + " " + u;
         }
-        if (want !== inp.dataset.cur) cmds.push("storm " + n + " " + ty + " " + want);
+        if (want !== inp.dataset.cur) cmds.push("port " + n + " storm " + ty + " " + want);
     }
     delete $("scr" + n).dataset.dirty;
     if (!cmds.length) return;
@@ -4820,7 +4836,7 @@ function sysLoad() {
 function dnsLoad() {
     return api("/cmd", {
         method: "POST",
-        body: "dns"
+        body: "system dns show"
     }).then(function(r) {
         var m = r.body.match(/DNS servers ([\d.]+) ([\d.]+), from DHCP ([\d.]+)/);
         if (!m) return;
@@ -4841,10 +4857,10 @@ function cfgParseKnown(txt) {
         syslog = false;
     txt.split(/\r?\n/).forEach(function(l) {
         l = l.trim();
-        if (/^igmp on$/.test(l)) igmp = true;
-        if (/^igmp off$/.test(l)) igmp = false;
-        if (/^syslog on$/.test(l)) syslog = true;
-        if (/^syslog off$/.test(l)) syslog = false;
+        if (/^feature igmp on$/.test(l)) igmp = true;
+        if (/^feature igmp off$/.test(l)) igmp = false;
+        if (/^system syslog on$/.test(l)) syslog = true;
+        if (/^system syslog off$/.test(l)) syslog = false;
     });
     $("sy-igmp").checked = igmp;
     $("sy-syslog").checked = syslog;
@@ -4855,6 +4871,7 @@ function syModeUi() {
         $(id).disabled = dhcp;
     });
 }
+
 $("sy-mode").addEventListener("change", syModeUi);
 $("sy-apply").addEventListener("click", function() {
     var dhcp = $("sy-mode").value === "dhcp",
@@ -4878,11 +4895,14 @@ $("sy-apply").addEventListener("click", function() {
             toast(t("sy_host_err"), "err");
             return;
         }
-        cmds.push("hostname " + hn);
+        cmds.push("system hostname set " + hn);
     }
     var toDhcp = dhcp && S.info.ip_source !== "dhcp";
-    if (toDhcp) cmds.push("dns server 0.0.0.0\nip dhcp");
-    else if (!dhcp) cmds.push("ip " + ip + "\nnetmask " + mask + "\ngw " + gw + "\ndns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
+    var pfx = mask.split(".").reduce(function(n, o) {
+        return n + (o*1).toString(2).replace(/0/g, "").length
+    }, 0);
+    if (toDhcp) cmds.push("system dns server 0.0.0.0\nsystem ip dhcp");
+    else if (!dhcp) cmds.push("system ip static " + ip + "/" + pfx + "\nsystem ip gateway " + gw + "\nsystem dns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
     if (!cmds.length) return;
     var changingIp = !dhcp && ip !== S.info.ip_address;
     confirmModal(toDhcp ? t("sy_dhcp_q") : t("sy_net_q"), toDhcp ? t("sy_dhcp_d") : changingIp ? t("sy_net_d", {
@@ -4898,7 +4918,7 @@ $("sy-apply").addEventListener("click", function() {
 });
 $("sy-igmp").addEventListener("change", function() {
     var el = this;
-    postCmd("igmp " + (el.checked ? "on" : "off")).catch(function() {
+    postCmd("feature igmp " + (el.checked ? "on" : "off")).catch(function() {
         el.checked = !el.checked
     });
 });
@@ -4918,10 +4938,10 @@ $("sy-syslog").addEventListener("change", function() {
             el.checked = false;
             return;
         }
-        if (sip) cmds.push("syslog ip " + sip);
-        if (sp) cmds.push("syslog port " + sp);
-        cmds.push("syslog on");
-    } else cmds.push("syslog off");
+        if (sip) cmds.push("system syslog server " + sip);
+        if (sp) cmds.push("system syslog port " + sp);
+        cmds.push("system syslog on");
+    } else cmds.push("system syslog off");
     postCmds(cmds).catch(function() {});
 });
 $("sy-sesstmo").addEventListener("change", function() {
@@ -4931,7 +4951,7 @@ $("sy-sesstmo").addEventListener("change", function() {
         sysLoad();
         return;
     }
-    postCmd("session " + v).catch(function() {
+    postCmd("system session-timeout " + v).catch(function() {
         sysLoad()
     });
 });
@@ -4952,7 +4972,7 @@ $("sy-pwapply").addEventListener("click", function() {
         return;
     }
     confirmModal(t("sy_pw_q"), t("sy_pw_d"), function() {
-        postCmd("passwd " + a).then(function() {
+        postCmd("system password " + a).then(function() {
             $("sy-pw1").value = $("sy-pw2").value = "";
         }).catch(function() {});
     });
@@ -5048,7 +5068,7 @@ function ntpTick() {
 function ntpLoad() {
     return api("/cmd", {
         method: "POST",
-        body: "ntp"
+        body: "system ntp show"
     }).then(function(r) {
         var m = r.body.match(/NTP (on|off), server (\S*), address ([\d.]+), interval (\d+) min, timezone ([+-]\d\d:\d\d), dst (\w+)/);
         if (!m) return;
@@ -5100,8 +5120,8 @@ $("sy-ntpapply").addEventListener("click", function() {
         return;
     }
     delete $("sy-ntpcard").dataset.dirty;
-    postCmds(["ntp server " + srv, "ntp interval " + iv, "ntp timezone " + $("sy-tz").value, "ntp dst " + $("sy-dst").value,
-        "ntp " + ($("sy-ntp").checked ? "on" : "off")
+    postCmds(["system ntp server " + srv, "system ntp interval " + iv, "system ntp timezone " + $("sy-tz").value, "system dst " + $("sy-dst").value,
+        "system ntp " + ($("sy-ntp").checked ? "on" : "off")
     ]).then(ntpLoad).catch(function() {});
 });
 $("sy-ntprefresh").addEventListener("click", ntpLoad);
@@ -5118,19 +5138,31 @@ tabHooks.system = {
 };
 
 var CONF_OVERWRITE = [
-    /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
-    /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
-    /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
-    /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
-    /^pvid\s+\d{1,2}\b/,
-    /^port\s+\d{1,2}(?!\s+(name|lldp)\b)/, /^port\s+\d{1,2}\s+name\b/,
-    /^mirror\b/,
-    /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
+    /^system\s+ip\s+(static|gateway|dhcp)\b/,
+    /^system\s+hostname\s+set\b/,
+    /^system\s+syslog\s+server\b/,
+    /^system\s+syslog\s+port\b/,
+    /^system\s+dns\s+server\b/,
+    /^system\s+password\b/,
+    /^system\s+session-timeout\b/,
+    /^system\s+ntp\s+server\b/,
+    /^system\s+ntp\s+interval\b/,
+    /^system\s+ntp\s+timezone\b/,
+    /^system\s+dst\b/,
+    /^system\s+mgmt-vlan\b/,
+    /^vlan\s+\d{1,4}\s+name\b/,
+    /^port\s+\d{1,2}\s+pvid\b/,
+    /^port\s+\d{1,2}\s+speed\b/,
+    /^port\s+\d{1,2}\s+name\b/,
+    /^port\s+\d{1,2}\s+ingress-filter\b/,
+    /^lag\s+\d\s+hash\b/, /^port\s+\d{1,2}\s+isolation\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
-    /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^(port\s+\d{1,2}|lag\s+[1-4])\s+stp-(edge|cost|priority|guard|filter|p2p)\b/,
+    /^feature\s+igmp\b/,
+    /^port\s+\d{1,2}\s+mtu\b/,
+    /^port\s+\d{1,2}\s+storm\s+(bcast|mcast|ucast|umcast)\b/,
 ];
-var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(system\s+syslog)\s+(on|off)$/, /^(system\s+ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(feature\s+lldp)\s+(on|off)$/, /^((port\s+\d{1,2}|lag\s+[1-4])\s+stp)\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -5145,26 +5177,38 @@ function mergeConf(base, texts) {
             line = line.trim().replace(/\s+/g, " ");
             if (!line) return;
             var m;
-            if ((m = line.match(/^vlan (?!1 )(\d{1,4}) d$/))) {
+            if ((m = line.match(/^vlan (?!1 )(\d{1,4}) remove$/))) {
                 drop(new RegExp("^vlan " + m[1] + "( |$)"));
+                drop(new RegExp("^port \\d{1,2} (untagged|tagged|remove-untagged|remove-tagged) " + m[1] + "$"));
                 return;
             }
-            if ((m = line.match(/^lag (\d) d$/))) {
-                drop(new RegExp("^lag(hash)? " + m[1] + "( |$)"));
+            if ((m = line.match(/^lag (\d) remove$/))) {
+                drop(new RegExp("^lag " + m[1] + " (static|lacp|hash|remove)( |$)"));
                 return;
             }
-            if ((m = line.match(/^eee (on|off)(?: (\d{1,2}))?(?: (?:100m|1g|2g5))?$/))) {
-                if (m[2]) drop(new RegExp("^eee (on|off) " + m[2] + "\\b"));
-                else drop(/^eee /);
+            if ((m = line.match(/^port (\d{1,2}) eee (disable|speed (100m|1g|2g5|10g))$/))) {
+                drop(new RegExp("^port " + m[1] + " eee "));
                 conf.push(line);
                 return;
             }
-            if ((m = line.match(/^lag (\d) lacp off$/))) {
-                drop(new RegExp("^lag " + m[1] + " lacp( |$)"));
+            if ((m = line.match(/^lag (\d) (static|lacp)( \d{1,2})+$/))) {
+                drop(new RegExp("^lag " + m[1] + " (static|lacp)( |$)"));
+                conf.push(line);
                 return;
             }
-            if (line === "mirror off") {
-                drop(/^mirror /);
+            if ((m = line.match(/^port \d{1,2} mirror-from (none|ports( \d{1,2}[tr]?)+)$/))) {
+                drop(/^port \d{1,2} mirror-from /);
+                if (m[1] !== "none") conf.push(line);
+                return;
+            }
+            if ((m = line.match(/^port (\d{1,2}) (untagged|tagged|remove-untagged|remove-tagged) (\d{1,4})$/))) {
+                drop(new RegExp("^port " + m[1] + " (untagged|tagged|remove-untagged|remove-tagged) " + m[3] + "$"));
+                conf.push(line);
+                return;
+            }
+            if ((m = line.match(/^port (\d{1,2}) (up|down)$/))) {
+                drop(new RegExp("^port " + m[1] + " (up|down" + (m[2] === "down" ? "|speed" : "") + ")( |$)"));
+                conf.push(line);
                 return;
             }
             if ((m = line.match(/^(port \d{1,2} lldp) (permit|block)$/))) {
@@ -5172,55 +5216,15 @@ function mergeConf(base, texts) {
                 conf.push(line);
                 return;
             }
-            if (line === "ip dhcp") drop(/^(netmask|gw|dns server) /);
+            if (line === "system ip dhcp") drop(/^system (ip static|ip gateway|dns server) /);
+            if (/^system ip static /.test(line)) drop(/^system ip dhcp$/);
             if (!isConfCmd(line)) return;
             if ((m = line.match(/^port (\d{1,2}) name$/))) {
                 drop(new RegExp("^port " + m[1] + " name( |$)"));
                 return;
             }
-            if ((m = line.match(/^ingress (.+)$/))) {
-                if (/^[tua]$/.test(m[1])) {
-                    drop(/^ingress /);
-                    conf.push(line);
-                    return;
-                }
-                var ports = {},
-                    order = [],
-                    last = -1;
-                conf.forEach(function(c, i) {
-                    if (/^ingress [tua]$/.test(c)) last = i;
-                });
-                conf.forEach(function(c, i) {
-                    var cm = c.match(/^ingress (.+)$/);
-                    if (!cm || /^[tua]$/.test(cm[1]) || i < last) return;
-                    cm[1].split(" ").forEach(function(tk) {
-                        var n = tk.slice(0, -1);
-                        if (!(n in ports)) order.push(n);
-                        ports[n] = tk;
-                    });
-                });
-                m[1].split(" ").forEach(function(tk) {
-                    var n = tk.slice(0, -1);
-                    if (!(n in ports)) order.push(n);
-                    ports[n] = tk;
-                });
-                conf = conf.filter(function(c) {
-                    var cm = c.match(/^ingress (.+)$/);
-                    return !cm || /^[tua]$/.test(cm[1])
-                });
-                order.sort(function(a, b) {
-                    return a - b
-                });
-                conf.push("ingress " + order.map(function(n) {
-                    return ports[n]
-                }).join(" "));
-                return;
-            }
-            if ((m = line.match(/^bw (in|out) (\d{1,2}) (\S+)$/))) {
-                var pre = "^bw " + m[1] + " " + m[2] + " ";
-                if (m[1] === "out" || m[3] === "off") drop(new RegExp(pre));
-                else if (m[3] === "drop" || m[3] === "fc") drop(new RegExp(pre + "(drop|fc)$"));
-                else drop(new RegExp(pre + "(off|[0-9a-f]+)$"));
+            if ((m = line.match(/^port (\d{1,2}) bw (in|out) /))) {
+                drop(new RegExp("^port " + m[1] + " bw " + m[2] + " "));
                 conf.push(line);
                 return;
             }
@@ -5241,7 +5245,6 @@ function mergeConf(base, texts) {
                     break;
                 }
             }
-            if (/^vlan \d{1,4} mgmt$/.test(line)) drop(/^vlan \d{1,4} mgmt$/);
             conf.push(line);
         });
     });
@@ -5276,7 +5279,7 @@ function writeConfig(txt, title, fromLog) {
             bytes = new Blob([v]).size,
             long = cfgLongLine(v);
         var unknown = v.split("\n").filter(function(l) {
-            return l.trim() && !isConfCmd(l.trim().replace(/\s+/g, " "))
+            return l.trim() && l.trim().charAt(0) != "#" && !isConfCmd(l.trim().replace(/\s+/g, " "))
         });
         info.textContent = t("cw_info", {
             n: bytes
@@ -5342,6 +5345,7 @@ $("saveBtn").addEventListener("click", function() {
             return l.trim().replace(/\s+/g, " ")
         }).filter(Boolean);
         var merged = mergeConf(cur, [r[1].replace(/\0[\s\S]*$/, "")]);
+        if(merged[0].charAt(0) != "#") merged.unshift("#v2");
         writeConfig(merged.join("\n"), t("cw_save_title"), true);
     }).catch(function(e) {
         toast(e.message || String(e), "err")
