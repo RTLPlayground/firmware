@@ -9,6 +9,7 @@ board with a different SFP detect pin.
 | Brand | Type | Managed | PCB | Flash | Chip RTL |
 |---|---|---|---|---|---|
 | XikeStor | SKS3200M-8GPY1XF | Yes | SWTG118AS-V2.1-17462 | 2MB (25Q16JVSIQ) | RTL8373 |
+| Sodola | SL-SWTGW218AS | Yes | SWTG118AS-V2.1-17462 | 2MB (25Q16JVSIQ) | RTL8373 + RTL8224 |
 | Horaco | ZX-SWTGW218AS | Yes | SWTG118AS-V2.1-17462 | 2MB (25Q16JVSIQ) | RTL8373N + RTL8224N |
 
 ## Machine target
@@ -20,6 +21,7 @@ not use the V2.0-16029 definition, which expects GPIO30.
 | Device | Machine target |
 | --- | --- |
 | XikeStor SKS3200M-8GPY1XF | `MACHINE=XIKESTOR_SKS3200M_8GPY1XF` |
+| Sodola SL-SWTGW218AS | MACHINE=`SODOLA_SL_SWTGW218AS` |
 | Horaco ZX-SWTGW218AS | MACHINE=`HORACO_ZX_SWTGW218AS` |
 
 The target use `pcb/PCB_SWTG118AS_V2_1_17462.c`.
