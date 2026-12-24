@@ -458,5 +458,10 @@
     "machine": "KuWFi_HG0801XG_P",
     "friendly_name": "KuWfi HG0801XG-P",
     "pcb": "HG0801XG_V1_1"
+  },
+  {
+    "machine": "NPA_AP_7024_2_5G",
+    "friendly_name": "NPA AP-7024-2.5G",
+    "pcb": "F7005_2_5GPOE_V1_0"
   }
 ]
