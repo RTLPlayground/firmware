@@ -47,8 +47,12 @@ l2_entries = [
 state = {
     "lldp_enabled": False,
     "vlans": {
-        1: {"active": True, "name": "", "untagged":[3,4,5,6,7,8], "tagged":[], "pvid":[3,4,5,6,7,8]},
-        64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2], "pvid":[1]}
+        1: {"active": True, "name": "", "untagged":[3,4,5,6,7,8], "tagged":[]},
+        64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2]}
+    },
+    "pvid": {
+        1: 64,
+        **dict.fromkeys(range(2, 9), 1)
     },
     "cmd_history": [],
     "mgmt_vlan": 1,
@@ -362,7 +366,7 @@ class Handler(SimpleHTTPRequestHandler):
             del state["vlans"][id]
 
     def newVlan(self, name):
-        return {"active":True, "name":name, "untagged":[], "tagged":[], "pvid":[]}
+        return {"active":True, "name":name, "untagged":[], "tagged":[]}
 
     def _parse_vlan(self, pieces):
         global state
@@ -397,9 +401,8 @@ class Handler(SimpleHTTPRequestHandler):
         global state
         port = int(pieces[1])
         vid = int(pieces[2])
-        if(vid in state["vlans"]):
-            state["vlans"][vid]["pvid"].append(machine_config["phys_to_log_port"][port-1])
-        else :
+        state["pvid"][port] = vid
+        if(not vid in state["vlans"]):
             state["vlans"][vid] = self.newVlan("")
 
     def _parse_lag(self, pieces):
@@ -750,7 +753,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "members": self.vlanMembers(vlan),
                 "tagged_members": vlan["tagged"],
                 "untagged_members": vlan["untagged"],
-                "pvid": vlan["pvid"]
+                "pvid": [key for key, value in state["pvid"].items() if value == vlan_id],
             }
         return {}
 
