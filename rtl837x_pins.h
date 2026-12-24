@@ -72,6 +72,10 @@
 /* Not available GPIO */
 #define GPIO_NA                   0xFF
 
+/* Pin n of the machine's I2C GPIO expander: P0.x is n = x, P1.x is n = 8 + x */
+#define GPIO_EXP_BASE             0x40
+#define GPIO_EXP(n)               (GPIO_EXP_BASE + (n))
+
 void gpio_input_setup(uint8_t pin) __banked;
 void gpio_output_setup(uint8_t pin, __xdata bool initial_val) __banked;
 void gpio_output(uint8_t pin, __xdata bool initial_val) __banked;
@@ -89,5 +93,16 @@ void gpio_output(uint8_t pin, __xdata bool initial_val) __banked;
  *       GPIO_PULL_DOWN to enable the pull down
  */
 void gpio_set_pull_mode(uint8_t pin, uint8_t mode) __banked;
+
+/* Write the machine's power-up values to the I2C GPIO expander */
+/* The expander is polled from the idle hook; one transaction per pass. */
+#define GPIO_EXP_POLL_TICKS		(SYS_TICK_HZ / 4)	/* resample at 4 Hz */
+#define GPIO_EXP_IO_TICKS		(SYS_TICK_HZ / 10)	/* guard on one transfer */
+
+void gpio_exp_setup(void) __banked;
+void gpio_exp_task(void) __banked;
+
+/* Level of an expander pin, high if the expander does not answer */
+bool gpio_exp_test(uint8_t pin) __banked;
 
 #endif
