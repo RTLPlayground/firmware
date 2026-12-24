@@ -115,9 +115,16 @@ For testing the following commands are provided on the serial console:
   Shows information on IGMP
 
 > igmp age <seconds>
-  How long a membership lasts without a report: the group membership interval, 260 s by
-  default (RFC 2236: twice the query interval of 125 s, plus a response time of 10 s). A
-  querier's queries refresh it. 1-3600 s; a membership ends within a second after it.
+  A report restarts the timer for that group and port. With regular queries, a silent
+  member leaves within a second after the interval expires. The default is 260 s
+  (RFC 2236, twice the 125 s query interval plus 10 s for responses). Range 1-3600 s.
+
+  Set the age longer than the general query interval plus the maximum response time.
+  With 125 s between queries and 10 s to respond, use more than 135 s. A shorter
+  setting can expire an active member before it replies. If the age is 60 s and
+  queries arrive every 125 s, each query looks like the first after a pause, so a
+  silent member can stay indefinitely.
+
   Only memberships on a port a query went out of within that time age: where nobody asks the
   hosts (no querier yet, a querier gone quiet, one in another VLAN) they stay, as without
   ageing, since a group aged out there would be dropped as unknown once a querier is known.

@@ -559,6 +559,17 @@ static void igmp_snoop(void)
 }
 
 
+/* After a pause, give the hosts on this port a full interval to answer. */
+static void igmp_asked_again(uint8_t port)
+{
+	__xdata struct igmp_member *m;
+
+	for (m = igmp_members; m < igmp_members + IGMP_GROUPS; m++)
+		if (m->age[port] && m->age[port] <= igmp_age)
+			m->age[port] = igmp_age + 1;
+}
+
+
 static void igmp_forward(void)
 {
 	__xdata uint16_t i;
@@ -588,10 +599,8 @@ static void igmp_forward(void)
 	if (igmp_query)			// before the LAG's one copy: every member was asked
 		for (i = 0; i <= MACHINE_MAX_PORT; i++)
 			if (pmask & PORT_BIT(i)) {
-				if (!igmp_qtimer[i])	// asked again after a pause: a full interval to answer in
-					for (m = 0; m < IGMP_GROUPS; m++)
-						if (igmp_members[m].age[i] && igmp_members[m].age[i] <= igmp_age)
-							igmp_members[m].age[i] = igmp_age + 1;
+				if (!igmp_qtimer[i])
+					igmp_asked_again(i);
 				igmp_qtimer[i] = igmp_age;
 			}
 	for (lag = 0; lag < 4; lag++) {
