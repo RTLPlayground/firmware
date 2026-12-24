@@ -9,6 +9,7 @@
 #include "cmd_parser.h"
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
+#include "rtl837x_pins.h"
 #include "rtl837x_flash.h"
 #include "rtl837x_phy.h"
 #include "rtl837x_regs.h"
@@ -1103,6 +1104,10 @@ void parse_sfp(void)
 
 			port = slot ? MAC_SDS1 : MAC_SDS0;
 			print_string("\nPort "); print_phys_port(port);
+			if (machine.sds_settings[slot].sds_settings_t.sfp.pin_detect == GPIO_NA) {
+				print_string(" - no module detect or EEPROM; automatic rate\n");
+				continue;
+			}
 			if (gpio_pin_test(machine.sds_settings[slot].sds_settings_t.sfp.pin_detect)) {
 				print_string(" - empty\n");
 				continue;
@@ -1148,14 +1153,17 @@ void parse_sfp(void)
 	} else if (cmd_compare(2, "auto")) {
 		print_string(" AUTO\n");
 		sfp_speed[slot] = SFP_SPEED_AUTO;
+		if (machine.sds_settings[slot].sds_settings_t.sfp.pin_detect == GPIO_NA)
+			sfp_auto_restart(slot);
 	} else {
 		goto err;
 	}
-	sfp_pins_last |= 0x1 << (slot << 2);
+	if (machine.sds_settings[slot].sds_settings_t.sfp.pin_detect != GPIO_NA)
+		sfp_pins_last |= 0x1 << (slot << 2);
 	handle_sfp();
 	return;
 err:
-	cmd_error("Usage:\n\ttsfp [<PORT> [1g|2g5|10g]]\n");
+	cmd_error("Usage:\n\tsfp [<PORT> [1g|2g5|10g|100m|auto]]\n");
 }
 
 
