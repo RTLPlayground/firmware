@@ -431,8 +431,13 @@
   },
   {
     "machine": "ZX-SWTG024AS",
-    "friendly_name": "ZX-SWTG024AS",
+    "friendly_name": "ZX-SWTG024AS Managed",
     "pcb": "PCB_SWTG024AS_V1_0_16584"
+  },  
+  {
+    "machine": "ZX-SWTG024AS_UNMANAGED",
+    "friendly_name": "ZX-SWTG024AS Unmanaged",
+    "pcb": "PCB_SWTG024AS_V1_0_16584__UNMANAGED"
   },
   {
     "machine": "HORACO_ZX_SWTG015AS",
