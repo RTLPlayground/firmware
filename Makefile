@@ -172,6 +172,7 @@ create_build_dir: $(SDCC)
 	mkdir -p "$(BUILDDIR)"
 	mkdir -p "$(BUILDDIR)/uip"
 	mkdir -p "$(BUILDDIR)/httpd"
+	mkdir -p "$(BUILDDIR)/cli"
 	mkdir -p "$(BUILDDIR)/machine"
 	mkdir -p "$(BUILDDIR)/machine/pcb"
 	mkdir -p "$(BUILDDIR)/crypto"
@@ -210,16 +211,14 @@ SRCS = \
 	$(MACHINE_INIT_SRC) \
 	machine.c \
 	cmd_editor.c \
-	cmd_parser.c \
 	dhcp.c \
 	html_data.c \
 	rtlplayground.c \
 	boot.c \
 	sfp.c \
 	dns.c \
-	dns_cli.c \
+	httpd/sessions.c \
 	ntp.c \
-	ntp_cli.c \
 	syslog.c \
 	timer.c \
 	udp_apps.c \
@@ -243,8 +242,26 @@ SRCS += \
 	rtl837x_lldp.c \
 	rtl837x_storm.c \
 	rtl837x_lacp.c \
-	rtl837x_trap.c \
-	rtl837x_stp_cli.c
+	rtl837x_trap.c
+
+SRCS += \
+	cli/cmd_parser.c \
+	cli/cmd_parse_0_back_compat.c \
+	cli/cmd_parse_util.c \
+	cli/cmd_parse_1.c \
+	cli/cmd_parse_2_debug.c \
+	cli/cmd_parse_2_feature.c \
+	cli/cmd_parse_2_system.c \
+	cli/cmd_parse_2_lag.c \
+	cli/cmd_parse_2_port.c \
+	cli/cmd_parse_2_stp.c \
+	cli/cmd_parse_2_vlan.c \
+	cli/cmd_parse_stp.c
+
+# The "health" command exists only with HEALTH=1
+ifneq ($(HEALTH),)
+SRCS += cli/cmd_parse_health.c
+endif
 SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
@@ -279,11 +296,12 @@ $(HTML_MIN_LIST): FORCE
 	@echo $(sort $(HTML)) > $@.tmp
 	@cmp -s $@.tmp $@ && rm -f $@.tmp || mv $@.tmp $@
 
-$(HTML_MIN_STAMP): $(HTML) html/app.js $(HTML_MIN_LIST) tools/minify.py tools/rjsmin.py $(if $(wildcard $(HTML_MIN)),,FORCE)
+$(HTML_MIN_STAMP): $(HTML) html/app.js $(HTML_MIN_LIST) tools/minify.py tools/rjsmin.py tools/cli_help.py $(wildcard cli/*.c) $(if $(wildcard $(HTML_MIN)),,FORCE)
 	rm -rf $(HTML_MIN)
 	mkdir -p $(HTML_MIN)
 	@for f in $(HTML); do python3 tools/minify.py $$f $(HTML_MIN)/$$(basename $$f) || exit 1; done
-	python3 tools/rjsmin.py < html/app.js > $(HTML_MIN)/app.js || exit 1
+	python3 tools/rjsmin.py < html/app.js > $(BUILDDIR)/app.min.js || exit 1
+	python3 tools/cli_help.py < $(BUILDDIR)/app.min.js > $(HTML_MIN)/app.js || exit 1
 	@touch $@
 
 html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools

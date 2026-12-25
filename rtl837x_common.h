@@ -56,13 +56,18 @@ extern __xdata uint8_t sbuf[SBUF_SIZE];
 // Size of the flash buffer used for writing to flash, must be a multiple of the flash page size (0x100)
 #define FLASH_BUF_SIZE 512
 
-// Errors for commands
-#define ERR_OK			0
-#define ERR_TOO_MANY_ARGUMENTS	1
-#define ERR_CMD_TOO_LONG	2
-#define ERR_INVALID_ARGUMENT	3
+// Statuses for commands
+#define CMD_OK			0
+#define CMD_ERR_TOO_MANY_ARGUMENTS	1
+#define CMD_ERR_TOO_LONG	2
+#define CMD_ERR_INVALID_ARGUMENT	3
+#define CMD_ERR_INVALID_COMMAND 4
+#define CMD_ERR_CUSTOM_ERROR 5
+#define CMD_ERR_INCOMPATIBLE 6
+#define CMD_ERR_TOO_FEW_ARGUMENTS 7
+#define CMD_ERR_WRONG_ARGUMENT_COUNT 8
 
-// For RX data, a propriatary RTL FRAME is inserted. Instead of 0x0800 for IPv4,
+// For RX data, a proprietary RTL FRAME is inserted. Instead of 0x0800 for IPv4,
 // the RTL_FRAME_TAG_ID is used as part of an 8-byte tag. When VLAN is activated,
 // the VLAN tag is inserted after the RTL tag
 // See here for the RTL tag: https://github.com/torvalds/linux/commit/1521d5adfc2b557e15f97283c8b7ad688c3ebc40
