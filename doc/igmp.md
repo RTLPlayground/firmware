@@ -48,8 +48,17 @@ The relevant registers for controlling IP-MC switching are:
 ```
 `RTL837X_IPV4_PORT_MC_LM_ACT/RTL837X_IPV6_PORT_MC_LM_ACT` control the action when an
 IP-MC packet is encountered at a switch port and there is no rule for forwarding in
-the forwarding tables. The default action is to flood such Lookup-Miss packets to all
-ports. This is the configuration without IGMP/MLD enabled.
+the forwarding tables. There are 2 bits per ingress port; measured on an RTL8372 (IPv4)
+with a stream to an unregistered group:
+
+- 00: flood to exactly the ports in `RTL837X_IPV4_UNKN_MC_FLD_PMSK`
+- 01: drop
+- 10: trap to the CPU, nothing goes out on the front ports
+- 11: send only to the ports in `RTL837X_IGMP_ROUTER_PORT` (bits 15:0)
+
+Groups in 224.0.0.0/24 flood whatever the action. The default is 00 with the flood
+mask set to all ports by `igmp_setup()`. This is the configuration without IGMP/MLD
+enabled.
 
 When IGMP is turned on and a query has been seen, the Lookup-Miss action is changed to
 drop such packets unless a rule is found in the forwarding tables, which will need to be
@@ -85,7 +94,9 @@ well; groups learned while IGMP was on stay in the table, but are no longer look
 of IP-MC packets to be limited to only subscribed ports.
 
 `igmp_router_port_set()` writes a router port mask into the ASIC; nothing calls it yet. The
-querier ports learned from queries are kept by the handler and used for forwarding by the CPU.
+same mask (`RTL837X_IGMP_ROUTER_PORT` bits 15:0) is where Lookup-Miss action 11 sends unknown
+IP-MC. The querier ports learned from queries are kept by the handler and used for forwarding
+by the CPU.
 
 `igmp_packet_handler()` implements handling of trapped IGMP packets by the CPU. It is called
 for frames to 01:00:5e:xx:xx:xx and returns 0 when the frame is not a trapped IGMP packet,
@@ -94,7 +105,9 @@ in the IGMP header, IGMPv2 leaves (0x17) leave it. Of an IGMPv3 report every gro
 taken: exclude mode (types 2 and 4) and allow new sources (5) join, include mode (1 and 3)
 without sources leaves, with sources joins. Block old sources (6) is not evaluated, so a port
 that joined by sources stays in the group until it leaves the group or the switch restarts.
-A trapped IGMP frame from a tagged port keeps its 802.1Q tag.
+A trapped IGMP frame keeps its ingress tagging: a report from a tagged port, and a VID 1 or
+priority-tagged one, keeps its 802.1Q tag; an untagged one arrives without (measured on
+RTL8372 and RTL8373).
 Reports for groups in 224.0.0.0/24 are ignored: the switch floods that block
 even with IGMP on, and an entry for a group such as 224.0.0.251 (mDNS) would
 otherwise limit it to the ports that reported it, as RFC 4541 warns against.
