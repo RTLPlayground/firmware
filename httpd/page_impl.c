@@ -80,6 +80,18 @@ void json_char_to_html(uint8_t c)
 	outbuf[slen++] = c;
 }
 
+
+// Port names may contain UTF-8. Escape JSON delimiters and control bytes.
+static void json_port_name_to_html(__xdata const char *name)
+{
+	while (*name) {
+		uint8_t c = *name++;
+		if (c < 0x20 || c == 0x7f || c == '"' || c == '\\')
+			c = '.';
+		outbuf[slen++] = c;
+	}
+}
+
 void itoa16_html(uint16_t v) /* up to five digits (65535) */
 {
 	uint8_t print_zeros = 0;
@@ -668,9 +680,7 @@ void send_lldp(void)
 		itoa_html(machine.log_to_phys_port[i]);
 
 		str_code_to_html("," JSONQUOTE("name") ":\"");
-		for (uint8_t j = 0; j < PORT_NAME_SIZE && port_names[i][j]; j++) {
-			json_char_to_html(port_names[i][j]);
-		}
+		json_port_name_to_html(port_names[i]);
 
 		str_code_to_html("\"," JSONQUOTE("permitted") ":");
 		bool_to_json(1 & (lldp_logical_port_status >> i));
@@ -905,9 +915,7 @@ void send_ports(void)
 		str_code_to_html("{" JSONQUOTE("port") ":");
 		itoa_html(machine.log_to_phys_port[i]);
 		str_code_to_html("," JSONQUOTE("name") ":\"");
-		for (uint8_t j = 0; j < PORT_NAME_SIZE && port_names[i][j]; j++) {
-			json_char_to_html(port_names[i][j]);
-		}
+		json_port_name_to_html(port_names[i]);
 		char_to_html('"');
 
 		if (port_to_sds_usage(i) == SDS_SFP) {

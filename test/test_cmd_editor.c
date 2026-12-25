@@ -31,6 +31,15 @@ static void test_basic_line(void) {
     CHECK(t_strcmp((char *)cmd_buffer, "vlan 199") == 0, "cmd_buffer holds the typed line");
 }
 
+static void test_utf8_line(void) {
+    printf("[test] UTF-8 bytes are kept on the command line\n");
+    env_reset();
+    feed("port 1 name \xe5\xae\xa2\xe5\x8e\x85\n");
+    CHECK(cmd_available == 1, "Enter marks the UTF-8 command available");
+    CHECK(t_strcmp((char *)cmd_buffer, "port 1 name \xe5\xae\xa2\xe5\x8e\x85") == 0,
+          "cmd_buffer keeps the UTF-8 port name bytes");
+}
+
 static void test_backspace(void) {
     printf("[test] backspace edits the line\n");
     env_reset();
@@ -146,6 +155,7 @@ static void test_history_keeps_typed_line(void) {
 int main(void) {
     printf("== cmd_editor host tests ==\n");
     test_basic_line();
+    test_utf8_line();
     test_backspace();
     test_backspace_full_line();
     test_unknown_escape("Home (ESC [ H)", "\033[H");
