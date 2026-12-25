@@ -105,6 +105,11 @@
     "pcb": "PCB_K0801W_V2_0"
   },
   {
+    "machine": "HISOURCE_HI_K0801WS_V1_0",
+    "friendly_name": "Hisource Hi-K0801WS",
+    "pcb": "PCB_K0801W_V1_0"
+  },
+  {
     "machine": "HONGYAVISION_HYWS_SGT0204S",
     "friendly_name": "Hongyavision HYWS-SGT0204S",
     "pcb": "2G5F4_10G2_V1_01"
