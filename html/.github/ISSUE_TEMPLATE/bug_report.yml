@@ -1,0 +1,49 @@
+name: Bug report
+description: Report something that is not working as expected. You do not need to know the cause or how to fix it necessarily.
+title: "[Bug]: "
+labels: ["new"]
+body:
+  - type: checkboxes
+    id: requirements
+    attributes:
+      label: "I confirm that:"
+      options:
+        - label: I have searched the existing [open and closed issues] and found no matching open report.
+          required: true
+        - label: I'm using the latest build of the firmware and can reproduce the problem on it.
+          required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: Which `MACHINE` configuration are you using
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Build
+      description: Which commit are you using? If unsure; please retry with the latest build and put the revision hash here.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe what you observed, include any error message you saw; you are welcome to *briefly* suggest the cause by highlighting a section of the code if you are able but it is not required. If it is a UI bug then a screenshot/short gif is highly recommended.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior and why
+      description: What did you expect?
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps, relevant settings, and how often the problem occurs
+    validations:
+      required: false
