@@ -607,8 +607,8 @@ void cmd_parse_port_NUMBER_bw_in_drop(void)
 	if (!cmd_parse_port_NUMBER_bw_in_fc_HEX(&bw))
 		return;
 
-	bandwidth_ingress_drop(phy_settings.port);
 	bandwidth_ingress_set(phy_settings.port, bw);
+	bandwidth_ingress_drop(phy_settings.port);
 	cmd_status = CMD_OK;
 }
 
@@ -622,8 +622,8 @@ void cmd_parse_port_NUMBER_bw_in_fc(void)
 	if (!cmd_parse_port_NUMBER_bw_in_fc_HEX(&bw))
 		return;
 
-	bandwidth_ingress_fc(phy_settings.port);
 	bandwidth_ingress_set(phy_settings.port, bw);
+	bandwidth_ingress_fc(phy_settings.port);
 	cmd_status = CMD_OK;
 }
 
