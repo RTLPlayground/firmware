@@ -45,13 +45,6 @@ Tested on a managed `KP-9000-6XHML-X2` with the 2M-PCB43-V2.1 board (December
 installer image, and the uplink port negotiating 2.5G with autonegotiation
 enabled after the install.
 
-Tested on a managed `KP-9000-6XHML-X2` with the 2M-PCB43-V1.2 board and 2 MB of
-flash (December 2026): installation from the stock web interface (firmware V1.6,
-as delivered) using the installer image (v0.1.0-67b1443), without opening the
-case. All four RJ45 ports link at 10/100/1000/2500 Mbps, and both SFP+ ports at
-10G with 10GBASE-T modules. The stock web interface showed hardware version V1.2,
-the same as the silkscreen.
-
 ### Hardware overview: 2M-PCB43-V2.1
 
 Front side:
@@ -97,9 +90,7 @@ Bottom:
 
 ## Reset Button
 
-The V1.1 and V1.2 boards have the Reset button fitted (`SW2`). On V1.2, holding
-it for more than 3 s restarts the switch, and for more than 10 s it writes the
-default configuration back first.
+The V1.1 and V1.2 boards have the Reset button fitted.
 
 The V2.1 board has an unpopulated Reset button on the front left side of the PCB.
 It can easily be soldered, you'll need an 4.5mmx4.5mm 90° button switch with a 3-pin footprint.
