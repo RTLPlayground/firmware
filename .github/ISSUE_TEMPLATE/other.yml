@@ -1,0 +1,25 @@
+name: Other Issue
+description: Another Issue not covered by the other templates.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is for another issue not covered by the other templates.
+
+        If you want general support with a device or to discuss the project/features/something please start a [Discussion](https://github.com/RTLPlayground/firmware/discussions) or join the [Matrix chat](https://matrix.to/#/#rtlplayground:matrix.org) instead.
+  - type: checkboxes
+    id: requirements
+    attributes:
+      label: "I confirm that:"
+      options:
+        - label: I have searched the existing [open and closed issues] and cannot find anything relevant.
+          required: true
+        - label: I'm using the latest build of the firmware and it is still relevant.
+          required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What
+      description: Please clearly and concisely state the issue, if relevant include screenshots, logs, packet captures etc.
+    validations:
+      required: true
