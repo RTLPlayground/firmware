@@ -26,7 +26,6 @@ L2_MAX_TRANSFER = 5
 ROOT = Path.cwd().resolve()
 
 machine_config = {
-    "phys_to_log_port": [ 4, 5, 6, 7, 3, 8 ],
     "is_sfp": [0, 0, 0, 0, 0, 0, 1]
 }
 l2_entries = [
@@ -393,9 +392,9 @@ class Handler(SimpleHTTPRequestHandler):
 
         for i in pieces[startIndex:]:
             if i[-1] == "t":
-                state["vlans"][vid]["tagged"].append(machine_config["phys_to_log_port"][int(i[:-1])-1])
+                state["vlans"][vid]["tagged"].append(int(i[:-1]))
             else:
-                state["vlans"][vid]["untagged"].append(machine_config["phys_to_log_port"][int(i)-1])
+                state["vlans"][vid]["untagged"].append(int(i))
 
     def _parse_pvid(self, pieces):
         global state
@@ -830,7 +829,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 # Parse the provided .c or .h file to attempt to make the simulator act more like that configuration
 def loadMachineConfig(filename):
-    global machine_config, PORTS, phys_to_log_port, tx_g, rx_g, tx_b, rx_b
+    global machine_config, PORTS, tx_g, rx_g, tx_b, rx_b
     c_file=filename[:-1] +'c'
     c_content = ""
     with open(c_file, 'r') as file:
@@ -848,8 +847,6 @@ def loadMachineConfig(filename):
     patterns = [
         r"\.(isRTL8373)\s*=\s*(\d+)\s*",
         r"\s(MACHINE_CHIPSET)\s+(\S+)\s*",
-        r"\.(log_to_phys_port)\s*=\s*("+regexForCArrayLiteral+r")\s*",
-        r"\.(phys_to_log_port)\s*=\s*("+regexForCArrayLiteral+r")\s*",
         r"\.(is_sfp)\s*=\s*("+regexForCArrayLiteral+r")\s*",
     ]
 
