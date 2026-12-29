@@ -96,6 +96,7 @@ __xdata uint32_t second_counter;
 
 volatile __xdata uint32_t ticks;
 __xdata uint8_t arp_age_secs;
+__xdata uint16_t reboot_sec;
 extern __xdata struct dhcp_state dhcp_state;
 
 #define STP_CATCH_UP 8
@@ -156,6 +157,7 @@ __bit cmd_available;
 __xdata bool button_last;
 __xdata uint8_t button_sec_counter_last;
 volatile __bit tx_buf_empty;
+__bit reboot_pending;
 
 
 struct eth_in {
@@ -1207,6 +1209,11 @@ static void handle_tick(void)
 		timer_reset(&second);
 		second_counter++;
 
+		if (reboot_pending && !--reboot_sec) {
+			print_string("\nSCHEDULED REBOOT\n\n");
+			reset_chip();
+		}
+
 		// Check for button presses once a second
 		handle_button();
 		link_irq = 1;
@@ -1632,6 +1639,7 @@ void main(void)
 
 	button_last = 0;
 	button_sec_counter_last = 0;
+	reboot_pending = 0;
 
 	machine_detected.isRTL8373 = 0;
 	machine_detected.isN = 0;
