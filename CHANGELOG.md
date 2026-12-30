@@ -26,6 +26,11 @@
     reads (`flash_sio`). New machine target `MACHINE_NPA_AP_7024_2_5G`, see
     `doc/devices/F7005-2.5GPOE-V1.0.md`.
 
+- LLDP
+  - `port <n> lldp ignore|listen`: the receive half of the port's admin status, next to `block|permit`
+    for the transmit half; an ignored port drops its neighbours at once. `/lldp.json` reports
+    `listening` per port and the LLDP tab gets a second switch. #603
+
 - Web UI
   - Compress the embedded assets (minify + gzip) and switch to a single-page layout. #315
   - Replace the multi-page UI with a themed single-page app: light, dark and Selenized themes following the browser by default,
