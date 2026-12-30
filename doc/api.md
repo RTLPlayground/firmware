@@ -269,7 +269,7 @@ Object representing static and LACP lags
 ```
 | Property | Description
 |----------|------------
-| `on` | Global LLDP on/off, in off the switch will forward LLDPDU's (like a "dumb switch")
+| `on` | Global LLDP on/off. When off, the switch drops LLDPDUs: IEEE intends that no 802.1 relay device forwards their destination address 01:80:c2:00:00:0e ([registry](https://standards.ieee.org/products-programs/regauth/grpmac/public/))
 | `PortStatus` | Array of LLDP Port Configurations
 
 ### LLDP Port Configurations

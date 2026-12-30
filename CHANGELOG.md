@@ -83,6 +83,12 @@
   - `port <n> auto` now advertises 5G and 10G on these ports, it left a 10G partner at 2.5G. The
     forced 5G and 10G settings advertise their speed instead of 2.5G.
 
+- LLDP
+  - `lldp off` set the LLDP multicast address (01:80:c2:00:00:0e) to forward, so LLDP frames
+    crossed the switch and its neighbours saw each other as directly connected. They are now
+    dropped while LLDP is off, from early boot on, as the IEEE registry of group addresses
+    intends for this address.
+
 ## Breaking changes
 
 - Config

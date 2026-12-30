@@ -2131,7 +2131,8 @@ void cmd_parser(void) __banked
 				if (lldp_enabled)
 					lldp_shutdown(lldp_logical_port_status);
 				lldp_enabled = 0;
-				trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_FORWARD);
+				/* 01:80:c2:00:00:0e must not be relayed, see main() */
+				trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_DROP);
 			} else {
 				cmd_error("Usage: lldp on|off\n");
 			}
