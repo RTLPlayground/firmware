@@ -25,6 +25,10 @@
     bus, there is no reset button and the 512 KB `T25S40` needs single-IO flash
     reads (`flash_sio`). New machine target `MACHINE_NPA_AP_7024_2_5G`, see
     `doc/devices/F7005-2.5GPOE-V1.0.md`.
+  - Support the MokerLink 2G04210GSM (PCB marking `PCB-SWTG024AS-V2.0-17452`), an
+    RTL8372 based 4x2.5G + 2xSFP+ managed switch. New machine target
+    `MACHINE_MOKERLINK_2G04210GSM`, see
+    `doc/devices/PCB-SWTG024AS-V2.0-17452.md`.
 
 - Web UI
   - Compress the embedded assets (minify + gzip) and switch to a single-page layout. #315

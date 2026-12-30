@@ -1,5 +1,5 @@
 ### SWTG024AS
-SWTG024AS has at least 4 variants that look the same.
+SWTG024AS has a number of variants that look the same.
 
 Variants are `managed` and a `unmanaged` version.
 But both have pcb version `v1.0` and `v2.0`. 
@@ -12,6 +12,7 @@ Also the RJ45 connectors can be all plastic/non-shielded or with metal shielding
 | Horaco |ZX-SWTG124AS | Yes | PCB-SWTG024AS-V2.0-17452 | ??? | ??? | 8372 |
 | Xikestore |SKS3200M-4GPY2XF | Yes | PCB-SWTG024AS-V2.0-17452 | CM-23-08-2043 023-16721 | 2048 KiB | 8372 |
 | Sodola | SL-SWTG124AS-D | Yes | PCB-SWTG024AS-V2.0-17452 | ??? | 2048 KiB | 8372 |
+| MokerLink | 2G04210GSM | Yes | PCB-SWTG024AS-V2.0-17452 | CM-23-11-2337 023-17454 | 2048 KiB | 8372 |
 
 ## PCB
 
@@ -211,3 +212,27 @@ So higher power SFP-modules should work.
 [^1]: LEDs are found by just plugin a RJ45 connector and see with cmd `gpio` the status change. But the bit pattern for port 1,2 are diffrent from port 3,4.
 [^2]: Only on the unmanaged verions are `R10` and `R268` placed. But the very low pull-down resistor `R10` and `R262` prevent to SOC to drive does pins. A mod is needed.
 [^3]: GPIO54 is used for the reset-button. `T-R85` is placed.
+
+## MokerLink 2G04210GSM
+
+Managed, 4x2.5G RJ45 + 2xSFP+. Build with:
+
+```
+make MACHINE=MOKERLINK_2G04210GSM
+```
+
+Tested and working:
+- All LEDs, including SYS
+- Reset button (factory reset)
+- Original MAC address read from flash
+- 100M, 1G and 2.5G links on the RJ45 ports
+- 10G SFP+: OPTCORE OSP10G-8503DCR
+- 2.5G SFP+: Alcatel-Lucent 3FE46541AA (Nokia G-010S-A GPON ONT)
+
+Not working:
+- 1G 10/100/1000BASE-T SFP: OPTCORE OSP1250-ACU01NCR
+
+> [!IMPORTANT]
+> The factory MAC address is stored at flash offset `0x1FC000`. Writing the
+> chip with an external programmer can erase it, so save a dump of the
+> original flash first.

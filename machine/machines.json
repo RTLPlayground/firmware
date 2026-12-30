@@ -255,6 +255,11 @@
     "pcb": "2M_PCB43_V1_1"
   },
   {
+    "machine": "MOKERLINK_2G04210GSM",
+    "friendly_name": "MokerLink 2G04210GSM",
+    "pcb": "PCB_SWTG024AS_V2_0_17452"
+  },
+  {
     "machine": "MOKERLINK_2G04210GSMX",
     "friendly_name": "MokerLink 2G04210GSMX",
     "pcb": "S600P-4G-1XTG-1SX"
