@@ -25,10 +25,22 @@ extern __code const struct machine machine;
 extern __xdata uint8_t sfr_data[4];
 
 
+static __xdata uint8_t glb_active_1g[4];
+
 void leds_setup(void) __banked
 {
 	print_string("leds_setup called\n");
-	REG_SET(RTL837X_REG_LED_MODE, 0x0021e6b0);
+	if (machine.led_serial) {
+		REG_SET(RTL837X_REG_LED_MODE, 0x0021e6b3);
+		REG_SET(0x65f8, 0x00000003);
+		REG_SET(0x65fc, 0x00000033);
+		REG_SET(0x6600, 0x00000003);
+		reg_read_m(RTL837X_REG_LED_GLB_ACTIVE);
+		glb_active_1g[0] = sfr_data[0]; glb_active_1g[1] = sfr_data[1];
+		glb_active_1g[2] = sfr_data[2]; glb_active_1g[3] = sfr_data[3];
+	} else {
+		REG_SET(RTL837X_REG_LED_MODE, 0x0021e6b0);
+	}
 
 	// Disable RLDP (Realtek Loop Detection Protocol) LEDs on loop detection
 	reg_read_m(RTL837X_REG_LED_RLDP_1);
@@ -154,4 +166,25 @@ void leds_setup(void) __banked
 		lptr += 8;
 	}
 	print_string("leds_setup done\n");
+}
+
+void leds_update_link_speed(void) __banked
+{
+	if (!machine.led_serial)
+		return;
+	reg_read_m(RTL837X_REG_LINKS);
+	uint8_t has_10_100 = 0;
+	for (uint8_t b = 0; b < 4; b++) {
+		uint8_t lo = sfr_data[b] & 0x0F;
+		uint8_t hi = (sfr_data[b] >> 4) & 0x0F;
+		if (lo == 0x01 || lo == 0x02 || hi == 0x01 || hi == 0x02)
+			has_10_100 = 1;
+	}
+	if (!has_10_100) {
+		REG_SET(RTL837X_REG_LED_GLB_ACTIVE, 0x0220177f);
+	} else {
+		sfr_data[0] = glb_active_1g[0]; sfr_data[1] = glb_active_1g[1];
+		sfr_data[2] = glb_active_1g[2]; sfr_data[3] = glb_active_1g[3];
+		reg_write_m(RTL837X_REG_LED_GLB_ACTIVE);
+	}
 }
