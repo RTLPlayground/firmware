@@ -60,10 +60,13 @@ CHIPS = {
 # Only hashes are listed here; the images themselves are never part of the repo.
 KNOWN = {
     '95d687e2a03d2d916a72319385eea67f030022df9b374059b12e7042b58cc5c1':
-        ('rtl8238b', 21164, 'keepLink KP-9000-9XHPML-X-AC V100.9.5; '
+        ('rtl8238b', 21164, 'keepLink KP-9000-9XHPML-X-AC V100.9.5 and '
+                            '-AU08 V100.9.4; MokerLink POE-2G040210GSM '
+                            'V100.9.4 and V100.9.21; '
                             'ZX-AFGW-SWTG218ANS V100.9.9 and V200.1.30'),
     '401d91bd543feb573ef9ecb99644c456c6f382cecbfcc346ffe89ea4f0d5676b':
-        ('rtl8238c', 8028, 'keepLink KP-9000-9XHPML-X-AC V100.9.5; '
+        ('rtl8238c', 8028, 'keepLink KP-9000-9XHPML-X-AC V100.9.5 and '
+                           'V100.9.25; '
                            'ZX-AFGW-SWTG218ANS V200.1.30'),
 }
 

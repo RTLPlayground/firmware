@@ -14,7 +14,7 @@ RTLPlayground performs the same upload. The image itself is Realtek code, so it 
 |---|---|---|---|---|
 | Horaco ZX-AFGW-SWTG218ANS-150 | PCB-AFG-SWTG118ANS-V1.2-17459 | RTL8238B | `HORACO_ZX_AFGW_SWTG218ANS_150` | `--use rtl8238b` |
 
-Other switches with an RTL8238B/C can be added (section 1); RTL8238C boards have not been tested yet.
+Other switches with an RTL8238B/C can be added (section 1). Users have also reported it working on the MokerLink POE-2G040210GSM (RTL8238B, with the board support of #747) and on the keepLink KP-9000-9XHPML-X (RTL8238B and RTL8238C variants), with their own board entries.
 
 **What you need**
 
@@ -56,7 +56,7 @@ The sections below are the reference: how it works, other switches, and details 
 
 - For the switches in the Quick start table the chip is known. For another board, open the case and read the marking on the PoE controller, usually near the port magnetics: `RTL8238B` or `RTL8238C`.
 - Boards supported so far: the PCB files in `machine/pcb/` that define `POE_CHIP_RTL8238`. Their `.poe` entry gives the I2C addresses (0x20/0x21), the port count and the power budget.
-- The driver has been tested on an RTL8238B board (ZX-AFGW-SWTG218ANS-150, PCB AFG-SWTG118ANS V1.2). RTL8238C boards use the same upload sequence in the OEM firmware, but have not been tested with this driver yet. Reports are welcome.
+- The driver has been tested on RTL8238B boards (ZX-AFGW-SWTG218ANS-150, MokerLink POE-2G040210GSM, keepLink KP-9000-9XHPML-X-AU08) and on an RTL8238C board (keepLink KP-9000-9XHPML-X-AC), with both PSE addresses (0x20 and 0x21) in use. Reports from other boards are welcome.
 
 ## 2. Get the OEM firmware
 
@@ -134,7 +134,7 @@ The PSE image is part of the firmware image, so it is installed with it whatever
 
 - from a running RTLPlayground, with the firmware update page of the web UI;
 - directly to the flash chip with a SOIC clip and a programmer;
-- from the OEM firmware, through the installer (`make -C installer`, see the README). This path has not been tested with PoE yet.
+- from the OEM firmware, through the installer (`make -C installer`, see the README). Reported working with PoE on the ZX-AFGW-SWTG218ANS-150 (stock V1.9 to a PoE build in one step).
 
 An update from the web UI reboots the switch without cutting its power, like the `reset` command: the PSE keeps running, the new firmware finds it running and keeps it, and the powered devices stay up (section 5). After flashing with a clip, the switch starts from power-off, so the image is uploaded and the PoE devices start with it.
 
@@ -172,8 +172,8 @@ So far the same two images have been found in every firmware examined:
 
 | Chip     | Size    | SHA-256 (first 16 hex) | Found in |
 |----------|---------|------------------------|----------|
-| RTL8238B | 21164 B | `95d687e2a03d2d91`     | ZX-AFGW-SWTG218ANS V100.9.9 and V200.1.30, keepLink KP-9000-9XHPML-X-AC V100.9.5 |
-| RTL8238C | 8028 B  | `401d91bd543feb57`     | ZX-AFGW-SWTG218ANS V200.1.30, keepLink KP-9000-9XHPML-X-AC V100.9.5 |
+| RTL8238B | 21164 B | `95d687e2a03d2d91`     | ZX-AFGW-SWTG218ANS V100.9.9 and V200.1.30, keepLink KP-9000-9XHPML-X-AC V100.9.5, keepLink KP-9000-9XHPML-X-AU08 V100.9.4, MokerLink POE-2G040210GSM V100.9.4 and V100.9.21 |
+| RTL8238C | 8028 B  | `401d91bd543feb57`     | ZX-AFGW-SWTG218ANS V200.1.30, keepLink KP-9000-9XHPML-X-AC V100.9.5 and V100.9.25 |
 
 If the tool reports a new image with a good checksum, it will most likely work too. Please report it (vendor, model, firmware version, chip and hash) so it can be added to the list.
 
