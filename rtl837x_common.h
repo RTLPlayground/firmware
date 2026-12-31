@@ -47,8 +47,8 @@ extern __xdata uint8_t sbuf[SBUF_SIZE];
 // so a clipped listing is visibly clipped instead of silently short.
 #define CMD_TRUNCATED "\n[output truncated]\n"
 
-// Size of the port name, including the terminating null byte
-#define PORT_NAME_SIZE 32
+// Size of the port name in bytes, including the terminating null byte
+#define PORT_NAME_SIZE 64
 
 // Size of the memory area dedicated to VLAN-names
 #define VLAN_NAMES_SIZE 1024

@@ -3133,7 +3133,7 @@ function applyPort(i) {
     var mtu = parseInt($("pmtu" + i).value, 10);
     var oldName = p.name || "";
     if (name !== oldName) {
-        if (name && !/^\S{1,15}$/.test(name)) {
+        if (name && (!/^\S+$/.test(name) || Array.from(name).length > 15)) {
             toast(t("pt_name_err"), "err");
             return;
         }
