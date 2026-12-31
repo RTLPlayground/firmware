@@ -457,12 +457,12 @@ uint8_t stream_upload(void)
 				// browser complete the response without waiting for
 				// the connection close (which a reset would swallow)
 				if (crc_final == 0xb001) {
-					print_string("Checksum OK.\nUpload to flash done, will reset!\n");
+					print_string("\nevent=firmware_update_verified\n");
 					slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 33\r\n"
 						"Content-Type: text/plain\r\n\r\n"
 						"OK: checksum verified, rebooting\n");
 					// Reset once the response is fully ACKed
-					s->fw_reset_pending = 1;
+					s->fw_reset_pending = REBOOT_FIRMWARE_UPDATE;
 				} else {
 					print_string("Checksum incorrect! Aborting.\n");
 					slen = strtox(outbuf, "HTTP/1.1 400 Bad Request\r\nContent-Length: 33\r\n"
@@ -877,8 +877,10 @@ void httpd_appcall(void)
 	} else if (uip_closed()) {
 		dbg_string("Connection closed\n");
 		s->tstate = TSTATE_CLOSED;
-		if (s->fw_reset_pending && uip_acked())
-			reset_chip();
+		if (s->fw_reset_pending && uip_acked()) {
+			schedule_reboot(s->fw_reset_pending);
+			s->fw_reset_pending = REBOOT_NONE;
+		}
 	} else if (uip_aborted() || uip_timedout()) {
 		dbg_string("Connection aborted\n");
 		uip_close();
@@ -930,8 +932,8 @@ void httpd_appcall(void)
 		} else if (s->fw_reset_pending) {
 			// The upload verdict has been fully ACKed by the client;
 			// now it is safe to reset and apply the staged image
-			print_string("Resetting to apply update\n");
-			reset_chip();
+			schedule_reboot(s->fw_reset_pending);
+			s->fw_reset_pending = REBOOT_NONE;
 		}
 	} else if (uip_newdata() && s->tstate == TSTATE_POST) {
 		if (config_upload || uip_len <= max_upload) {
@@ -1061,7 +1063,7 @@ newdata:
 				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
 			} else if (is_word(q, "/reset")) {
 				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
-				s->fw_reset_pending = 1;
+				s->fw_reset_pending = REBOOT_WEB;
 			} else {
 				send_not_found();
 			}

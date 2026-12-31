@@ -37,6 +37,7 @@
 #include "httpd/page_impl.h"
 #include "boot.h"
 #include "sfp.h"
+#include "version.h"
 
 extern __code const struct machine machine;
 extern __xdata uint32_t flash_size;
@@ -1201,6 +1202,9 @@ void check_links(void)
 //
 // An idle function that sleeps for 1 tick and does all the house-keeping
 //
+static __xdata struct timer reboot_timer;
+static __xdata bool reboot_pending;
+
 static void handle_tick(void)
 {
 	if (timer_expired(&second)) {
@@ -1229,6 +1233,9 @@ static void handle_tick(void)
 	health_phase(HEALTH_PH_SFP);
 	handle_tx();
 	health_phase(HEALTH_PH_TX);
+	if (reboot_pending &&
+			(!syslog_state.line_available || timer_expired(&reboot_timer)))
+		reset_chip();
 	if (stp_enabled) {
 		uint8_t n = STP_CATCH_UP;
 		while (n-- && timer_expired(&stp_step)) {
@@ -1289,6 +1296,37 @@ void idle(void)
 	health_phase(HEALTH_PH_CMD);
 }
 
+
+void schedule_reboot(enum reboot_reason reason)
+{
+	if (reboot_pending)
+		return;
+
+	reg_read_m(RTL837X_REG_SEC_COUNTER);
+	uint32_t uptime = ((uint32_t)sfr_data[0] << 24) |
+		((uint32_t)sfr_data[1] << 16) | ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+	__xdata char digits[10];
+	uint8_t length = 0;
+	do {
+		digits[length++] = '0' + uptime % 10;
+		uptime /= 10;
+	} while (uptime);
+
+	print_string("\nevent=reboot_requested reason=");
+	switch (reason) {
+	case REBOOT_FIRMWARE_UPDATE: print_string("firmware_update"); break;
+	case REBOOT_WEB: print_string("web"); break;
+	default: print_string("cli"); break;
+	}
+	print_string(" uptime_s=");
+	while (length)
+		write_char(digits[--length]);
+	write_char('\n');
+
+	// Leave time for the network loop, including an ARP lookup, with a hard limit.
+	timer_set(&reboot_timer, 2 * SYS_TICK_HZ);
+	reboot_pending = true;
+}
 
 void reset_chip(void)
 {
@@ -1753,6 +1791,7 @@ void main(void)
 	port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
 	/* After the config: a name from it wins, otherwise derive one. */
 	set_hostname_default();
+	print_string("\nevent=boot firmware=" VERSION_SW "\n");
 	print_cmd_prompt();
 	timer_set(&second, SYS_TICK_HZ);
 	timer_set(&sfp_poll, SFP_TICK_STEP);
