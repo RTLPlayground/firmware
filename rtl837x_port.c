@@ -12,6 +12,7 @@
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
 #include "rtl837x_phy.h"
+#include "rtl837x_serdes.h"
 #include "phy.h"
 #include "machine.h"
 
@@ -29,6 +30,7 @@ extern __xdata struct machine_runtime machine_detected;
 __xdata	uint32_t l2_head;
 
 __xdata struct vlan_settings vlan_settings;
+__xdata uint16_t port_fc_disabled;
 
 // Wait for the TABLE ready
 static void wait_table_ready(void)
@@ -492,6 +494,9 @@ void port_media_show(uint8_t port) __banked
 		}
 	}
 
+	print_string("Flow control: ");
+	print_string((port_fc_disabled & bit_mask[port]) ? "off\n" : "on\n");
+
 	print_string("Pause negotiated:");
 	reg_read_m(RTL837X_MAC_TX_PAUSE_STS);
 	pause = sfr_data[3 - (port >> 3)] & (1 << (port & 7));
@@ -505,6 +510,50 @@ void port_media_show(uint8_t port) __banked
 	if (!pause)
 		print_string(" none");
 	write_char('\n');
+}
+
+
+void port_flow_set(uint8_t port, __xdata uint8_t enabled) __banked
+{
+	uint16_t v;
+
+	if (port > MACHINE_MAX_PORT || machine.log_to_phys_port[port] == NOP)
+		return;
+
+	if (enabled)
+		port_fc_disabled &= ~bit_mask[port];
+	else
+		port_fc_disabled |= bit_mask[port];
+
+	if (port_to_sds_usage(port) == SDS_SFP) {
+		sds_set_pause((uint8_t)port_to_sds(port), enabled, 1);
+		return;
+	}
+	if (port_to_sds_usage(port) == SDS_FIXED_LINK)
+		return;
+
+	/* Copper PHY: IEEE 802.3 Clause 28 AN advertisement (MMD 7.0x0010),
+	 * bit 10 = symmetric PAUSE, bit 11 = asymmetric PAUSE. */
+	phy_read(port, PHY_MMD_AN, PHY_ANEG_ADV);
+	v = SFR_DATA_U16 & (uint16_t)~0x0c00u;
+	if (enabled)
+		v |= 0x0400u;
+	phy_write(port, PHY_MMD_AN, PHY_ANEG_ADV, v);
+
+	phy_read(port, PHY_MMD_AN, PHY_ANEG_CTRL);
+	v = SFR_DATA_U16;
+	if (v & 0x1000u) {
+		/* Auto-negotiation enabled: clear MAC force-pause override (bit 9)
+		 * and restart AN so the link partner renegotiates pause. */
+		reg_bit_clear(RTL837X_REG_MAC_FORCE_MODE + ((uint16_t)port << 2), 9);
+		phy_write(port, PHY_MMD_AN, PHY_ANEG_CTRL, v | 0x0200u);
+	} else {
+		/* Forced mode (AN disabled): set/clear MAC force-pause bit 9. */
+		if (enabled)
+			reg_bit_set(RTL837X_REG_MAC_FORCE_MODE + ((uint16_t)port << 2), 9);
+		else
+			reg_bit_clear(RTL837X_REG_MAC_FORCE_MODE + ((uint16_t)port << 2), 9);
+	}
 }
 
 

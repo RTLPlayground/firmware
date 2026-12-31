@@ -14,6 +14,7 @@
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_phy.h"
+#include "rtl837x_port.h"
 #include "rtl837x_pins.h"
 #include "phy.h"
 #include "machine.h"
@@ -375,10 +376,12 @@ void phy_set_speed(void) __banked
 	if (v & 0x0800)
 		phy_write(phy_settings.port, PHY_MMD31, 0xa610, v & 0xf7ff);
 
+	uint16_t fc_mask = (port_fc_disabled & bit_mask[phy_settings.port]) ? (uint16_t)~0x0c00u : 0xffffu;
+
 	if (phy_settings.speed == PHY_SPEED_AUTO) {
 			// AN Advertisement Register (MMD 7.0x0010)
 			// bits 0-4: 0x1 (802.3 supported), Extended Next Page format used
-			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, 0x15e1);
+			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, 0x15e1 & fc_mask);
 			// Multi-GBASE-TBASE-T AN Control 1 Register (MMD 7.0x0020)
 			// bit 14: MASTER (needs bit 15), bit 13: Multi-Port device, bit 12: 10G, bit 8: 5G, bit 7: 2.5G, bit 0: LD loop timing
 			if (phy_settings.is10g_port)
@@ -403,7 +406,7 @@ void phy_set_speed(void) __banked
 				adv10 = 0x1441;
 			else
 				adv10 = 0x1461;
-			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, adv10);
+			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, adv10 & fc_mask);
 			phy_modify(phy_settings.port, PHY_MMD31, PHY_MMD31_GBCR, 0x0200, 0x0000);
 		} else if (phy_settings.speed == PHY_SPEED_100M) {
 			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_MGBASE_CTRL, 0x6001);
@@ -414,13 +417,13 @@ void phy_set_speed(void) __banked
 				adv100 = 0x1501;
 			else
 				adv100 = 0x1581;
-			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, adv100);
+			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, adv100 & fc_mask);
 			phy_modify(phy_settings.port, PHY_MMD31, PHY_MMD31_GBCR, 0x0200, 0x0000);
 		} else {
 			// AN Advertisement Register (MMD 7.0x0010)
 			// bits 0-4: 0x1 (802.3 supported), bit 10: PAUSE,
 			// Extended Next Page format used
-			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, 0x1401);
+			phy_write(phy_settings.port, PHY_MMD_AN, PHY_ANEG_ADV, 0x1401 & fc_mask);
 			if (phy_settings.speed == PHY_SPEED_1G) {
 				// Multi-GBASE-TBASE-T AN Control 1 Register (MMD 7.0x0020)
 				// bit 14: MASTER (needs bit 15), bit 13: Multi-Port device, bit 0: LD loop timing
@@ -590,6 +593,10 @@ void phy_show(uint8_t port) __banked
 			print_string(" 100Base-Half");
 		if (v & 0x0100)
 			print_string(" 100Base-Full");
+		if (v & 0x0400)
+			print_string(" Pause");
+		if (v & 0x0800)
+			print_string(" AsymPause");
 		phy_read(port, PHY_MMD31, PHY_MMD31_GBCR);
 		v = SFR_DATA_U16;
 		if (v & 0x0200)
@@ -614,6 +621,10 @@ void phy_show(uint8_t port) __banked
 		print_string(" 100Base-Half");
 	if (v & 0x0100)
 		print_string(" 100Base-Full");
+	if (v & 0x0400)
+		print_string(" Pause");
+	if (v & 0x0800)
+		print_string(" AsymPause");
 	phy_read(port, PHY_MMD31, PHY_MMD31_GANLPAR);
 	v = SFR_DATA_U16;
 	if (v & 0x0400)

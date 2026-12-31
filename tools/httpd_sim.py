@@ -46,6 +46,7 @@ l2_entries = [
 
 state = {
     "lldp_enabled": False,
+    "port_fc": {},
     "vlans": {
         1: {"active": True, "name": "", "untagged":[3,4,5,6,7,8], "tagged":[], "pvid":[3,4,5,6,7,8]},
         64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2], "pvid":[1]}
@@ -354,6 +355,7 @@ class Handler(SimpleHTTPRequestHandler):
             "ntp": self._parse_ntp,
             "lag": self._parse_lag,
             "laghash": self._parse_laghash,
+            "port": self._parse_port,
         }
 
     def remove_vlan(self, id):
@@ -527,6 +529,14 @@ class Handler(SimpleHTTPRequestHandler):
         global state
         state["lldp_enabled"] = (pieces[0] == "on")
 
+    def _parse_port(self, pieces):
+        global state
+        if len(pieces) >= 4 and pieces[2] == "flow" and pieces[3] in ("on", "off"):
+            p = int(pieces[1])
+            state["port_fc"][p] = (pieces[3] == "on")
+            return f"Port {p} FLOW {pieces[3].upper()}".encode("utf-8")
+        return None
+
     def _parse_ntp(self, pieces):
         global state
         return b"NTP off, server pool.ntp.org, address 0.0.0.0, interval 60 min, timezone +00:00, dst off\nTime not synchronised"
@@ -599,6 +609,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "name": "",
                 "isSFP": machine_config["is_sfp"][i] == 1,
                 "enabled": int(i % 4 != 0),
+                "fc": state["port_fc"].get(i, True),
                 "mtu": f"0x{16383 if i % 2 else 1522:04x}",
             }
 

@@ -526,24 +526,21 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 	// delay 250mS
 	delay(50);
 
-	// Set Auto Negotiation Pause/AsymPause
-	switch (interface) {
-		case SDS_100FX:
+	// Set Auto Negotiation Pause/AsymPause (respecting per-port flow control state)
+	{
+		uint8_t fc_en = 1;
+		for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+			if (port_to_sds_usage(p) == SDS_SFP && (uint8_t)port_to_sds(p) == sds) {
+				if (port_fc_disabled & ((uint16_t)1u << p))
+					fc_en = 0;
+				break;
+			}
+		}
+		if (interface == SDS_100FX)
 			sds_modify(sds, SDS_PAGE_CTRL1F, SDS_REG_CTRL1F_REG05, BITU16(3) | BITU16(2), BITU16(3) | BITU16(2));
-			// Set pause_bits
-			sds_modify(sds, SDS_PAGE_CTRL02, SDS_REG_CTRL02_XSG_AN, SDS_CTRL02_XSG_AN_10_100_AsymmetricPause_MASK | SDS_CTRL02_XSG_AN_10_100_Pause_MASK, SDS_CTRL02_XSG_AN_10_100_AsymmetricPause_MASK | SDS_CTRL02_XSG_AN_10_100_Pause_MASK);
-			break;
-		case SDS_1000BASEX:
-		case SDS_2500BASEX:
+		else if (interface == SDS_1000BASEX || interface == SDS_2500BASEX)
 			sds_modify(sds, SDS_PAGE_CTRL1F, SDS_REG_CTRL1F_REG05, BITU16(3) | BITU16(2), BITU16(2));
-			// Set pause_bits
-			sds_modify(sds, SDS_PAGE_CTRL02, SDS_REG_CTRL02_XSG_AN, SDS_CTRL02_XSG_AN_1G_AsymmetricPause_MASK | SDS_CTRL02_XSG_AN_1G_Pause_MASK, SDS_CTRL02_XSG_AN_1G_AsymmetricPause_MASK | SDS_CTRL02_XSG_AN_1G_Pause_MASK);
-		break;
-		case SDS_10GBASER:
-			sds_modify(sds, SDS_PAGE_CTRL1F, SDS_REG_CTRL1F_10GR_AN, SDS_CTRL1F_10GR_AN_AsymmetricPause_MASK | SDS_CTRL1F_10GR_AN_Pause_MASK, SDS_CTRL1F_10GR_AN_AsymmetricPause_MASK | SDS_CTRL1F_10GR_AN_Pause_MASK);
-			break;
-		default:
-			break;
+		sds_set_pause(sds, fc_en, 0);
 	}
 
 	// Auto Negotiation
@@ -584,4 +581,47 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 			serdes_reset_x(sds);
 			break;
 	}
+}
+
+void sds_set_pause(uint8_t sds, __xdata uint8_t enabled, __xdata uint8_t reset) __banked
+{
+	uint8_t interface;
+	uint16_t mask;
+
+	reg_read_m(RTL837X_REG_SDS_MODES);
+	if (sds == 0)
+		interface = sfr_data[3] & 0x1f;
+	else
+		interface = ((sfr_data[2] & 0x03) << 3) | (sfr_data[3] >> 5);
+
+	switch (interface) {
+		case SDS_100FX:
+			mask = SDS_CTRL02_XSG_AN_10_100_AsymmetricPause_MASK | SDS_CTRL02_XSG_AN_10_100_Pause_MASK;
+			sds_modify(sds, SDS_PAGE_CTRL02, SDS_REG_CTRL02_XSG_AN, mask, enabled ? mask : 0);
+			break;
+		case SDS_1000BASEX:
+		case SDS_2500BASEX:
+			mask = SDS_CTRL02_XSG_AN_1G_AsymmetricPause_MASK | SDS_CTRL02_XSG_AN_1G_Pause_MASK;
+			sds_modify(sds, SDS_PAGE_CTRL02, SDS_REG_CTRL02_XSG_AN, mask, enabled ? mask : 0);
+			break;
+		case SDS_10GBASER:
+			mask = SDS_CTRL1F_10GR_AN_AsymmetricPause_MASK | SDS_CTRL1F_10GR_AN_Pause_MASK;
+			sds_modify(sds, SDS_PAGE_CTRL1F, SDS_REG_CTRL1F_10GR_AN, mask, enabled ? mask : 0);
+			break;
+		default:
+			return;
+	}
+
+	if (!reset)
+		return;
+
+	sds_modify(sds, SDS_PAGE_CTRL1F, SDS_REG_CTRL1F_REG00, 0xFFFF, 0xb);
+	delay(10);
+	sds_modify(sds, SDS_PAGE_CTRL1F, SDS_REG_CTRL1F_REG00, 0xFFFF, 0x0);
+	delay(10);
+
+	if (interface == SDS_10GBASER)
+		serdes_reset_r(sds);
+	else
+		serdes_reset_x(sds);
 }

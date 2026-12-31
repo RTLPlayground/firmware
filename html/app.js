@@ -2436,6 +2436,7 @@ var CONF_CMDS = [
     /^port\s+\d+\s+(10m|100m|1g|2g5|5g|10g|auto|on|off)(\s+(half|full))?$/,
     /^port\s+\d+\s+name(\s+\S+)?$/,
     /^port\s+\d+\s+lldp\s+(permit|block)+$/,
+    /^port\s+\d+\s+flow\s+(on|off)$/,
     /^eee\s+(on|off)(\s+\d+)?(\s+(100m|1g|2g5))?$/,
     /^mirror(\s+\d+)(\s+\d+[tr]?)+$/, /^mirror\s+off$/,
     /^lag\s+[1-4](\s+\d+)+$/, /^lag\s+[1-4]\s+d$/,
@@ -3061,6 +3062,9 @@ function buildPorts() {
             class: "in",
             id: "pspd" + i
         });
+        spd.onchange = function() {
+            this.dataset.dirty = "1";
+        };
         (p.isSFP ? SFPRATES : SPEEDS).forEach(function(o) {
             spd.appendChild(h("option", {
                 value: o[0],
@@ -3091,6 +3095,17 @@ function buildPorts() {
         }), h("i")]);
         sw.firstChild.checked = p.enabled;
         tr.insertCell().appendChild(sw);
+        var fc = h("label", {
+            class: "switch"
+        }, [h("input", {
+            type: "checkbox",
+            id: "pfc" + i
+        }), h("i")]);
+        fc.firstChild.checked = p.fc !== false;
+        fc.firstChild.onchange = function() {
+            this.dataset.dirty = "1";
+        };
+        tr.insertCell().appendChild(fc);
         tr.insertCell().appendChild(h("input", {
             class: "in sm",
             id: "pmtu" + i,
@@ -3120,7 +3135,9 @@ function portsStatus() {
         if (el) el.innerHTML = linkBadge(p);
         var sel = $("pspd" + i),
             v = p.isSFP ? 0 : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
-        if (sel && v && document.activeElement !== sel) sel.value = v;
+        if (sel && v && document.activeElement !== sel && !sel.dataset.dirty) sel.value = v;
+        var fc = $("pfc" + i);
+        if (fc && !fc.dataset.dirty && p.fc !== undefined) fc.checked = !!p.fc;
     });
 }
 
@@ -3129,9 +3146,16 @@ function applyPort(i) {
         cmds = [];
     var name = $("pname" + i).value.trim();
     var en = $("pen" + i).checked;
-    var spd = $("pspd" + i).value;
+    var fcEl = $("pfc" + i),
+        fc = fcEl.checked;
+    var spdEl = $("pspd" + i),
+        spd = spdEl.value;
     var mtu = parseInt($("pmtu" + i).value, 10);
     var oldName = p.name || "";
+    var curSpd = p.isSFP ? null : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
+    var enChanged = (en !== !!p.enabled);
+    var spdChanged = p.isSFP ? !!spdEl.dataset.dirty : (spd !== curSpd);
+    var fcChanged = (fc !== (p.fc !== false));
     if (name !== oldName) {
         if (name && !/^\S{1,15}$/.test(name)) {
             toast(t("pt_name_err"), "err");
@@ -3139,11 +3163,15 @@ function applyPort(i) {
         }
         cmds.push("port " + p.port + " name" + (name ? " " + name : ""));
     }
-    if (!en) cmds.push("port " + p.port + " off");
-    else if (p.isSFP) {
-        if (!p.enabled) cmds.push("port " + p.port + " on");
-        cmds.push("sfp " + S.sfpSlot[i] + " " + spd);
-    } else cmds.push("port " + p.port + " " + spd);
+    if (fcChanged)
+        cmds.push("port " + p.port + " flow " + (fc ? "on" : "off"));
+    if (enChanged || spdChanged || (!fcChanged && name === oldName && (!mtu || mtu === S.mtu[i]))) {
+        if (!en) cmds.push("port " + p.port + " off");
+        else if (p.isSFP) {
+            if (!p.enabled) cmds.push("port " + p.port + " on");
+            cmds.push("sfp " + S.sfpSlot[i] + " " + spd);
+        } else cmds.push("port " + p.port + " " + spd);
+    }
     if (mtu && mtu !== S.mtu[i]) {
         if (mtu < 64 || mtu > 16383) {
             toast(t("pt_mtu_err"), "err");
@@ -3151,7 +3179,14 @@ function applyPort(i) {
         }
         cmds.push("mtu " + p.port + " " + mtu);
     }
-    postCmds(cmds).catch(function() {});
+    postCmds(cmds).then(function() {
+        delete fcEl.dataset.dirty;
+        delete spdEl.dataset.dirty;
+        return pollStatus();
+    }).catch(function() {
+        delete fcEl.dataset.dirty;
+        delete spdEl.dataset.dirty;
+    });
 }
 tabHooks.ports = {
     enter: function() {
@@ -5123,7 +5158,7 @@ var CONF_OVERWRITE = [
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
-    /^port\s+\d{1,2}(?!\s+(name|lldp)\b)/, /^port\s+\d{1,2}\s+name\b/,
+    /^port\s+\d{1,2}(?!\s+(name|lldp|flow)\b)/, /^port\s+\d{1,2}\s+name\b/, /^port\s+\d{1,2}\s+flow\b/,
     /^mirror\b/,
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
@@ -5169,6 +5204,11 @@ function mergeConf(base, texts) {
             }
             if ((m = line.match(/^(port \d{1,2} lldp) (permit|block)$/))) {
                 drop(new RegExp("^" + m[1] + " (permit|block)$"));
+                conf.push(line);
+                return;
+            }
+            if ((m = line.match(/^(port \d{1,2} flow) (on|off)$/))) {
+                drop(new RegExp("^" + m[1] + " (on|off)$"));
                 conf.push(line);
                 return;
             }
@@ -5236,7 +5276,7 @@ function mergeConf(base, texts) {
                     var key = line.match(rx)[0];
                     conf = conf.filter(function(item) {
                         return !(item === key || (item.indexOf(key + " ") === 0 &&
-                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0));
+                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0 && item.indexOf(key + " flow ") !== 0));
                     });
                     break;
                 }

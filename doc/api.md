@@ -314,6 +314,7 @@ Object representing static and LACP lags
 | `isSFP` | Is SFP port
 | `enabled` | Is port enabled/disabled in the firmware
 | `adv` | List of advertised link modes
+| `fc` | IEEE 802.3x PAUSE flow control enabled (`port <port> flow on\|off`, default `true`)
 | `mtu` | Maximum Transmission Unit
 
 ## stp

@@ -919,6 +919,7 @@ void parse_port(void)
 					 "\nport <port> [show|on|off]" \
 					 "\nport <port> [10m|100m|1g|2g5|duplex] [half|full]" \
 					 "\nport <port> lldp [block|permit]" \
+					 "\nport <port> flow [on|off]" \
 					 "\nport <port> cabletest [show]" \
 					 "\nport <port> name [custom port name]\n");
 		return;
@@ -961,6 +962,17 @@ void parse_port(void)
 			lldp_logical_port_status |= (uint16_t)1 << phy_settings.port;
 		} else {
 			cmd_error("Unknown port <port> lldp [block|permit] command\n");
+		}
+	} else if (cmd_compare(2, "flow")) {
+		if (cmd_compare(3, "on")) {
+			port_flow_set(phy_settings.port, 1);
+			print_string(" FLOW ON\n");
+		} else if (cmd_compare(3, "off")) {
+			port_flow_set(phy_settings.port, 0);
+			print_string(" FLOW OFF\n");
+		} else {
+			cmd_error("Usage: port <port> flow on|off\n");
+			return;
 		}
 	} else if (port_to_sds_usage(phy_settings.port) == SDS_SFP) {
 		print_string(" is SFP no PHY information available.\n");

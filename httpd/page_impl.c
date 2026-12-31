@@ -902,6 +902,7 @@ void send_ports(void)
 	char_to_html('[');
 
 	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
+		uint8_t fc_en = !(port_fc_disabled & ((uint16_t)1u << i));
 		str_code_to_html("{" JSONQUOTE("port") ":");
 		itoa_html(machine.log_to_phys_port[i]);
 		str_code_to_html("," JSONQUOTE("name") ":\"");
@@ -1000,6 +1001,7 @@ void send_ports(void)
 				
 			phy_read(i, PHY_MMD_AN, PHY_ANEG_ADV);
 			w = SFR_DATA_U16;
+			fc_en = !!(w & 0x0c00u);
 			if(!!(w & 0x0100))
 				json_add_array_string_item(JSONQUOTE("100M-FD"));
 			if(!!(w & 0x80))
@@ -1011,6 +1013,8 @@ void send_ports(void)
 
 			char_to_html(']');
 		}
+		str_code_to_html("," JSONQUOTE("fc") ":");
+		bool_to_json(fc_en);
 		str_code_to_html("," JSONQUOTE("mtu") ":\"0x");
 		reg_read_m(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t) i << 8));
 		uint16_t mtu = SFR_DATA_U16 & 0x3fff;
