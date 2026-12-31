@@ -45,6 +45,10 @@
 
 ## Fixed
 
+- SYS LED
+  - Boards using `PCB_SWTG024AS_V2_0_17452` now mux pad 28 to the LED controller, so the SYS
+    LED lights up. Tested on the MokerLink 2G04210GSM only.
+
 - 10G RJ45 ports (RTL8261BE)
   - On the Hasivo S600WP-4GT-2XGT-SE the ports linked but received nothing. They now receive at 1G,
     2.5G, 5G and 10G.
