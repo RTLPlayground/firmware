@@ -37,11 +37,14 @@ __xdata uint8_t sfp_wake_pending[2];
 
 #define SFP_AUTO_MODE_COUNT 3
 #define SFP_AUTO_PROBE_TICKS (SYS_TICK_HZ * 5)
+#define SFP_AUTO_PROBE_MAX_TICKS (SYS_TICK_HZ * 60)
 
 /*
  * An SFP cage without a module-detect pin is assumed populated. Without an
  * EEPROM there is no rate to read from it, so follow sfp_speed (AUTO probes
- * the SerDes rates in order) until a link comes up.
+ * the SerDes rates in order) until a link comes up. An empty cage is normal,
+ * so after a full pass without a link the interval doubles up to a minute;
+ * a link or a manual rate change returns it to the fast probe.
  * There is no 5GBASE-R SerDes mode on this MAC: 5GBASE-T modules negotiate
  * 5G inside the module while their host side remains 10GBASE-R.
  */
@@ -50,6 +53,7 @@ static __code const enum sds_modes sfp_auto_modes[SFP_AUTO_MODE_COUNT] = {
 };
 static __xdata uint8_t sfp_auto_mode[2];
 static __xdata struct timer sfp_auto_timer[2];
+static __xdata uint16_t sfp_auto_delay[2];
 
 static void sfp_probe_auto(uint8_t sds) __banked;
 
@@ -175,13 +179,14 @@ void setup_sfp_gpio(void) __banked
 		gpio_output_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_tx_disable, 0);
 		if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_detect == GPIO_NA) {
 			sfp_auto_mode[sfp] = SDS_10GBASER;
+			sfp_auto_delay[sfp] = SFP_AUTO_PROBE_TICKS;
 			/* No detect pin: assume a module is present. */
 			sfp_pins_last &= ~(0x1 << (sfp << 2));
 			/* No LOS pin: treat the receiver as OK. */
 			if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_los == GPIO_NA)
 				sfp_pins_last &= ~(0x2 << (sfp << 2));
 			sds_pcs_config(sfp, sfp_auto_mode[sfp], true);
-			timer_set(&sfp_auto_timer[sfp], SFP_AUTO_PROBE_TICKS);
+			timer_set(&sfp_auto_timer[sfp], sfp_auto_delay[sfp]);
 		}
 	}
 }
@@ -317,6 +322,7 @@ static void sfp_probe_auto(uint8_t sds) __banked
 		uint8_t mode = sfp_speed_to_mode(sfp_speed[sds]);
 		if (mode != 0xff && mode != sfp_auto_mode[sds]) {
 			sfp_auto_mode[sds] = mode;
+			sfp_auto_delay[sds] = SFP_AUTO_PROBE_TICKS;
 			sds_pcs_config(sds, mode, true);
 			timer_set(&sfp_auto_timer[sds], SFP_AUTO_PROBE_TICKS);
 		}
@@ -324,20 +330,32 @@ static void sfp_probe_auto(uint8_t sds) __banked
 	}
 
 	if (sfp_mac_link_up(sds)) {
-		timer_restart(&sfp_auto_timer[sds]);
+		if (sfp_auto_delay[sds] != SFP_AUTO_PROBE_TICKS) {
+			sfp_auto_delay[sds] = SFP_AUTO_PROBE_TICKS;
+			timer_set(&sfp_auto_timer[sds], SFP_AUTO_PROBE_TICKS);
+		} else {
+			timer_restart(&sfp_auto_timer[sds]);
+		}
 		return;
 	}
 	if (!timer_expired(&sfp_auto_timer[sds]))
 		return;
 
 	sfp_auto_mode[sds] = sfp_auto_next_mode(sfp_auto_mode[sds]);
+	if (sfp_auto_mode[sds] == sfp_auto_modes[0]) {
+		uint16_t delay = sfp_auto_delay[sds] << 1;
+		if (delay > SFP_AUTO_PROBE_MAX_TICKS)
+			delay = SFP_AUTO_PROBE_MAX_TICKS;
+		sfp_auto_delay[sds] = delay;
+	}
 	sds_pcs_config(sds, sfp_auto_mode[sds], true);
-	timer_set(&sfp_auto_timer[sds], SFP_AUTO_PROBE_TICKS);
+	timer_set(&sfp_auto_timer[sds], sfp_auto_delay[sds]);
 }
 
 /* Restart the AUTO probe at the top of the rate list. */
 void sfp_auto_restart(uint8_t sds) __banked
 {
+	sfp_auto_delay[sds] = SFP_AUTO_PROBE_TICKS;
 	sfp_auto_mode[sds] = SDS_10GBASER;
 	sds_pcs_config(sds, sfp_auto_mode[sds], true);
 	timer_set(&sfp_auto_timer[sds], SFP_AUTO_PROBE_TICKS);

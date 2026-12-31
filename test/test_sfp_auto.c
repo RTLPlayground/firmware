@@ -106,6 +106,29 @@ static void expect_mode(uint8_t sds, uint8_t mode, const char *what)
 	CHECK(current_mode[sds] == mode, what);
 }
 
+/*
+ * Walk the probe through its steps up to the capped interval.  One
+ * handle_sfp() call advances at most one mode, so the test has to visit
+ * each expiry instead of jumping to the end of the timeline.
+ */
+static void reach_capped_probe(void)
+{
+	world_reset();
+	at(1000);
+	at(2000);
+	at(3000);
+	at(5000);
+	at(7000);
+	at(9000);
+	at(13000);
+	at(17000);
+	at(21000);
+	at(29000);
+	at(37000);
+	at(45000);
+	expect_mode(0, SDS_10GBASER, "the probe reaches 10GBASE-R with a 60 s interval");
+}
+
 static void test_probe_sequence(void)
 {
 	printf("[test] no-detect SFP probes 10GBASE-R -> 2500BASE-X -> 1000BASE-X\n");
@@ -127,6 +150,63 @@ static void test_probe_sequence(void)
 	expect_mode(0, SDS_1000BASEX, "after another 5 s it tries 1000BASE-X");
 	at(3000);
 	expect_mode(0, SDS_10GBASER, "after another 5 s it wraps to 10GBASE-R");
+	at(4999);
+	expect_mode(0, SDS_10GBASER, "after a full pass the next wait is 10 s");
+	at(5000);
+	expect_mode(0, SDS_2500BASEX, "after 10 s it tries 2500BASE-X again");
+	at(6999);
+	expect_mode(0, SDS_2500BASEX, "2500BASE-X is given the longer 10 s");
+	at(7000);
+	expect_mode(0, SDS_1000BASEX, "then 1000BASE-X");
+	at(8999);
+	expect_mode(0, SDS_1000BASEX, "1000BASE-X also gets 10 s");
+	at(9000);
+	expect_mode(0, SDS_10GBASER, "then it wraps again");
+	at(12999);
+	expect_mode(0, SDS_10GBASER, "the next wait doubles to 20 s");
+	at(13000);
+	expect_mode(0, SDS_2500BASEX, "after 20 s it tries 2500BASE-X");
+}
+
+static void test_backoff_caps_at_60s(void)
+{
+	printf("[test] the probe interval doubles up to 60 s\n");
+	reach_capped_probe();
+	at(56999);
+	expect_mode(0, SDS_10GBASER, "a capped 60 s wait has not expired yet");
+	at(57000);
+	expect_mode(0, SDS_2500BASEX, "after 60 s it tries 2500BASE-X");
+	at(69000);
+	expect_mode(0, SDS_1000BASEX, "each mode then gets 60 s");
+	at(81000);
+	expect_mode(0, SDS_10GBASER, "and the cycle repeats");
+	at(93000);
+	expect_mode(0, SDS_2500BASEX, "without growing past 60 s");
+}
+
+static void test_link_resets_backoff(void)
+{
+	printf("[test] a link puts the probe back on the 5 s interval\n");
+	reach_capped_probe();
+	link_set(0, true);
+	at(50000);
+	expect_mode(0, SDS_10GBASER, "a linked 10GBASE-R lane is not changed");
+	link_set(0, false);
+	at(50999);
+	expect_mode(0, SDS_10GBASER, "the 5 s retry interval is still running");
+	at(51000);
+	expect_mode(0, SDS_2500BASEX, "a link drop retries after 5 s, not 60 s");
+}
+
+static void test_restart_resets_backoff(void)
+{
+	printf("[test] sfp_auto_restart and manual rates reset the backoff\n");
+	reach_capped_probe();
+	sfp_auto_restart(0);
+	at(45999);
+	expect_mode(0, SDS_10GBASER, "after a restart the 5 s wait has not expired");
+	at(46000);
+	expect_mode(0, SDS_2500BASEX, "after 5 s the restarted probe moves on");
 }
 
 static void test_link_stops_probe_and_rearms_timer(void)
@@ -184,6 +264,9 @@ static void test_no_eeprom(void)
 int main(void)
 {
 	test_probe_sequence();
+	test_backoff_caps_at_60s();
+	test_link_resets_backoff();
+	test_restart_resets_backoff();
 	test_link_stops_probe_and_rearms_timer();
 	test_manual_rate();
 	test_no_eeprom();
