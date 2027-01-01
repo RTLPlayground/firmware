@@ -217,6 +217,13 @@ Each `struct sfp_port` entry holds `pin_detect`, `pin_los`, `pin_tx_disable`,
 `sds` (which SerDes drives the cage) and `i2c` (built with `I2CBUS(sda, scl)`,
 or `GPIO_NA`-based values where a cage has no such pin).
 
+When `pin_detect` is `GPIO_NA`, a module is assumed to be present and
+`sfp_speed` is used instead of an EEPROM rate. With `i2c` also set to
+`GPIO_NA`, no EEPROM is read. In AUTO mode the driver tries 10GBASE-R,
+2500BASE-X and 1000BASE-X and stays on the first mode that links. `sfp <port>
+auto` restarts that sequence at 10GBASE-R. A wired `pin_los` is still checked
+independently.
+
 `I2CBUS(...)` only accepts the pin pairs listed in `machine_defs.h`. A wrong
 pair is caught at compile time: SDCC reports
 `error 176: sizeof applied to an incomplete type` pointing at the offending

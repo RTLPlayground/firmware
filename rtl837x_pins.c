@@ -127,6 +127,9 @@ bool sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) __banked __reentrant
 	uint8_t dev;
 	uint8_t val;
 
+	if (machine.sds_settings[slot].sds_settings_t.sfp.i2c == GPIO_NA)
+		return false;
+
 	len--;
 	if (len > 15)
 		return false;
