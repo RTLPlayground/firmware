@@ -1,0 +1,51 @@
+#ifndef _CMD_PARSE_1_H
+#define _CMD_PARSE_1_H
+
+// #define DEBUG
+// #define REGDBG 1
+
+#include "dns.h"
+#include "machine.h"
+#include "ntp.h"
+#include "phy.h"
+#include "rtl837x_bandwidth.h"
+#include "rtl837x_cabletest.h"
+#include "rtl837x_common.h"
+#include "rtl837x_flash.h"
+#include "rtl837x_igmp.h"
+#include "rtl837x_lacp.h"
+#include "rtl837x_leds.h"
+#include "rtl837x_lldp.h"
+#include "rtl837x_phy.h"
+#include "rtl837x_port.h"
+#include "rtl837x_regs.h"
+#include "rtl837x_sfr.h"
+#include "rtl837x_storm.h"
+#include "rtl837x_stp.h"
+#include "rtl837x_trap.h"
+#include "httpd/sessions.h"
+#include "sfp.h"
+#include <stdint.h>
+#include "uip/uip.h"
+#include "version.h"
+#include "cmd_parse_0_back_compat.h"
+
+
+void cmd_parse_history(void);
+void cmd_history_save(void);
+void clear_command_history(void) __banked;
+void print_sw_version(void) __banked;
+void cmd_parse_debug(void);
+void cmd_parse_feature(void);
+void cmd_parse_lag(void);
+void cmd_parse_help(void);
+void cmd_parse_status(void);
+void cmd_parse_port(void);
+void cmd_parse_remove(void);
+void cmd_parse_stp(void);
+void cmd_parse_system(void);
+void cmd_parse_show(void);
+void cmd_parse_vlan(void);
+void print_temperature(uint16_t reg);
+
+#endif
