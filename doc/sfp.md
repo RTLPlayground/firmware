@@ -93,7 +93,7 @@ cable is not attached (on either side of the link) and usually also a TX-disable
 which allows to disable the Laser in order to power down the link. There is typically
 also a TX-Fault GPIO which pulls low when the laser overheated. While the RX-Los pin
 is connected to the SoC and can be read for the devices with a single SFP+ slot
-(for the dual-SFP+ slot KP-9000-6HX-X2 only the RX-LOS pin of the right slot seems to
+(for the dual-SFP+ slot KP-9000-6XH-X2 only the RX-LOS pin of the right slot seems to
 be connected), the other GPIOs have not been identified and counting lines on the PCB
 seems to indicate these pins are unlikely to be connected.
 
