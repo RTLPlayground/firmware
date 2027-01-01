@@ -113,6 +113,32 @@ For testing the following commands are provided on the serial console:
 
 > igmp show
   Shows information on IGMP
+
+> igmp age <seconds>
+  A report restarts the timer for that group and port. With regular queries, a silent
+  member leaves within a second after the interval expires. The default is 260 s
+  (RFC 2236, twice the 125 s query interval plus 10 s for responses). Range 1-3600 s.
+
+  Set the age longer than the general query interval plus the maximum response time.
+  With 125 s between queries and 10 s to respond, use more than 135 s. A shorter
+  setting can expire an active member before it replies. If the age is 60 s and
+  queries arrive every 125 s, each query looks like the first after a pause, so a
+  silent member can stay indefinitely.
+
+  Only memberships on a port a query went out of within that time age: where nobody asks the
+  hosts (no querier yet, a querier gone quiet, one in another VLAN) they stay, as without
+  ageing, since a group aged out there would be dropped as unknown once a querier is known.
+  When queries reach a port again after such a pause, its memberships get a full interval
+  to be refreshed in. Ports are asked per port, not per VLAN: a trunk in VLANs 1 and 20
+  gets the VLAN 1 querier's queries, so a VLAN 20 membership on it ages too. Up to 32 groups
+  are aged; a group learned while all 32 are taken is not, until a report for it finds one
+  free. Memberships keep their timers across igmp off and on, as the table keeps
+  the entries.
+
+> igmp router-age <seconds>
+  How long a port a query came in on stays a querier port without another query: the other
+  querier present interval, 255 s by default (RFC 2236). When the last one is forgotten,
+  unknown groups are flooded again, as before any query. 1-3600 s.
 ```
 
 ## LAG configuration via the Web Interface
