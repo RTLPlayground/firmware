@@ -45,12 +45,15 @@ struct vlan_settings {
 #define EEE_NORESET	0x80
 
 extern __xdata struct vlan_settings vlan_settings;
+/* Bitmask of logical ports with IEEE 802.3x PAUSE flow control disabled (0 = all enabled). */
+extern __xdata uint16_t port_fc_disabled;
 
 uint8_t port_l2_forget(void) __banked;
 void port_l2_learned(void) __banked;
 uint16_t port_link_mask(void) __banked;
 void port_stats_print(void) __banked;
 void port_media_show(uint8_t port) __banked;
+void port_flow_set(uint8_t port, __xdata uint8_t enabled) __banked;
 int8_t vlan_get(uint16_t vlan) __banked;
 __xdata uint16_t vlan_name(uint16_t vlan) __banked;
 void vlan_name_remove(uint16_t vlan) __banked;

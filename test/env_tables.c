@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "rtl837x_common.h"
+#include "rtl837x_sfr.h"
 #include "rtl837x_port.h"
 #include "machine.h"
 #include "uip.h"
@@ -110,9 +111,34 @@ void     flash_read_bulk(uint8_t *dst)
 const char *get_flash_size_str(void) { return "2M"; }
 uint8_t  sfp_read_reg(uint8_t slot, uint8_t reg) { (void)slot; (void)reg; return 0; }
 bool     gpio_pin_test(uint8_t pin) { (void)pin; return false; }
-void     phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg) { (void)phy_id; (void)dev_id; (void)reg; }
-void     phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t val) { (void)phy_id; (void)dev_id; (void)reg; (void)val; }
+uint16_t mock_phy_aneg_adv[10]  = { 0x15e1, 0x15e1, 0x15e1, 0x15e1, 0x15e1, 0x15e1, 0x15e1, 0x15e1, 0x15e1, 0x15e1 };
+uint16_t mock_phy_aneg_ctrl[10] = { 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000, 0x3000 };
+void     phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
+{
+	uint16_t v = 0;
+	if (phy_id < 10 && dev_id == 7) {
+		if (reg == 0x0010)
+			v = mock_phy_aneg_adv[phy_id];
+		else if (reg == 0x0000)
+			v = mock_phy_aneg_ctrl[phy_id];
+	}
+	SFR_DATA_24 = 0;
+	SFR_DATA_16 = 0;
+	SFR_DATA_8  = (uint8_t)(v >> 8);
+	SFR_DATA_0  = (uint8_t)(v & 0xff);
+	SFR_DATA_U16 = v;
+}
+void     phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t val)
+{
+	if (phy_id < 10 && dev_id == 7) {
+		if (reg == 0x0010)
+			mock_phy_aneg_adv[phy_id] = val;
+		else if (reg == 0x0000)
+			mock_phy_aneg_ctrl[phy_id] = val;
+	}
+}
 void     phy_reset(uint8_t port) { (void)port; }
+void     sds_set_pause(uint8_t sds, uint8_t enabled, uint8_t reset) { (void)sds; (void)enabled; (void)reset; }
 uint8_t  stp_port_role(uint8_t port) { (void)port; return 0; }
 uint8_t  stp_port_state(uint8_t port) { (void)port; return 3; }
 

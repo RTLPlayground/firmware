@@ -250,6 +250,25 @@ static void t_status_counters(void)
 	CHECK(balanced(), "valid JSON");
 }
 
+static void t_ports_fc(void)
+{
+	const char *p2, *end;
+
+	printf("[test] /ports.json reports per-port flow control state\n");
+	hw_reset(); out_reset();
+	port_fc_disabled = 0;
+	port_flow_set(1, 0);
+	send_ports();
+	p2 = strstr(body(), "\"port\":2,");
+	end = p2 ? strchr(p2, '}') : NULL;
+	CHECK(p2 && strstr(p2, "\"fc\":false") && strstr(p2, "\"fc\":false") < end,
+	      "port 2 reports fc:false after port_flow_set(1, 0)");
+	CHECK(has("\"fc\":true"), "other ports still report fc:true");
+	CHECK(slen <= TCP_OUTBUF_SIZE, "fits the buffer");
+	CHECK(balanced(), "valid JSON");
+	port_flow_set(1, 1);
+}
+
 int main(void)
 {
 	printf("== httpd/page_impl.c JSON tests ==\n");
@@ -259,6 +278,7 @@ int main(void)
 	t_l2_page();
 	t_status_counters();
 	t_status_macs();
+	t_ports_fc();
 	t_config();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;

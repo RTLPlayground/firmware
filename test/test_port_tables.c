@@ -166,6 +166,50 @@ static void t_lag(void)
 	CHECK((hw_reg_get(RTL837X_TRK_HASH_CTRL_BASE + 8) & 0xff) == 0x06, "a hash already set is kept");
 }
 
+extern uint16_t mock_phy_aneg_adv[10];
+extern uint16_t mock_phy_aneg_ctrl[10];
+
+static void t_flow_control(void)
+{
+	printf("[test] per-port 802.3x flow control (AN + forced mode)\n");
+	hw_reset();
+	port_fc_disabled = 0;
+	mock_phy_aneg_adv[2] = 0x1de1;	/* symmetric + asymmetric pause initially set */
+	mock_phy_aneg_ctrl[2] = 0x3000;	/* AN enabled */
+	hw_reg_set(RTL837X_REG_MAC_FORCE_MODE + (2u << 2), 1u << 9);
+
+	CHECK(port_fc_disabled == 0, "flow control enabled on all ports by default");
+	port_flow_set(2, 0);
+	CHECK((port_fc_disabled & (1u << 2)) != 0, "port_flow_set(2, 0) disables flow control on port 2");
+	CHECK(mock_phy_aneg_adv[2] == 0x11e1, "PHY_ANEG_ADV bits 10-11 cleared (0x1de1 -> 0x11e1)");
+	CHECK((mock_phy_aneg_ctrl[2] & 0x0200u) != 0, "PHY AN restart bit 9 triggered");
+	CHECK((hw_reg_get(RTL837X_REG_MAC_FORCE_MODE + (2u << 2)) & (1u << 9)) == 0, "MAC force-pause bit 9 cleared in AN mode");
+	out_reset();
+	port_media_show(2);
+	CHECK(strstr(out_buf, "Flow control: off") != NULL, "port_media_show reports Flow control: off");
+
+	mock_phy_aneg_ctrl[2] = 0x3000;
+	port_flow_set(2, 1);
+	CHECK((port_fc_disabled & (1u << 2)) == 0, "port_flow_set(2, 1) re-enables flow control on port 2");
+	CHECK(mock_phy_aneg_adv[2] == 0x15e1, "PHY_ANEG_ADV bit 10 set (0x11e1 -> 0x15e1)");
+	CHECK((mock_phy_aneg_ctrl[2] & 0x0200u) != 0, "PHY AN restart bit 9 triggered on re-enable");
+	out_reset();
+	port_media_show(2);
+	CHECK(strstr(out_buf, "Flow control: on") != NULL, "port_media_show reports Flow control: on");
+
+	/* Forced mode (AN disabled): toggles MAC_FORCE_MODE bit 9 without restarting AN */
+	mock_phy_aneg_ctrl[2] = 0x2000;
+	port_flow_set(2, 1);
+	CHECK((hw_reg_get(RTL837X_REG_MAC_FORCE_MODE + (2u << 2)) & (1u << 9)) != 0, "MAC force-pause bit 9 set in forced mode");
+	CHECK((mock_phy_aneg_ctrl[2] & 0x0200u) == 0, "AN restart not set when AN disabled");
+	port_flow_set(2, 0);
+	CHECK((hw_reg_get(RTL837X_REG_MAC_FORCE_MODE + (2u << 2)) & (1u << 9)) == 0, "MAC force-pause bit 9 cleared in forced mode");
+	port_flow_set(2, 1);
+
+	port_flow_set(99, 0);
+	CHECK(port_fc_disabled == 0, "out-of-range port safely ignored");
+}
+
 int main(void)
 {
 	printf("== rtl837x_port.c table tests ==\n");
@@ -176,6 +220,7 @@ int main(void)
 	t_static_mgmt();
 	t_flush();
 	t_lag();
+	t_flow_control();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;
 }
