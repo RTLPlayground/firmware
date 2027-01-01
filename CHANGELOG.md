@@ -63,6 +63,9 @@
     defaults (NTP off, no server, UTC-12:00) instead of the switch's settings.
   - Accept firmware uploads regardless of the file part's MIME type, including
     `application/macbinary` sent by Chrome on macOS for `.bin` files.
+  - Saving an SFP+ speed on the Ports page sent the SFP slot number to `sfp`, which takes the
+    faceplate port number: on boards whose cages are not ports 1 and 2 it failed with
+    "This is not SFP port" or set the other cage.
 
 - Health
   - `HEALTH=1` builds no longer write past the phase timing arrays at the LLDP checkpoint, which
