@@ -70,12 +70,209 @@ static void gpio_mux_setup(uint8_t pin) __banked
 	}
 }
 
+__xdata uint8_t gpio_exp_out[2];
+__xdata uint8_t gpio_exp_dir[2];
+/*
+ * Cached input ports. High is the safe value: no module inserted and the reset
+ * button not pressed, so a read before the first sample cannot act on a ghost.
+ */
+__xdata uint8_t gpio_exp_in[2] = { 0xff, 0xff };
+
+/*
+ * The expander sits on the same single I2C controller as the two SFP slots, so
+ * it is driven from gpio_exp_task() in the idle hook: one transaction per pass,
+ * the result checked on the next pass. gpio_exp_test() answers from
+ * gpio_exp_in[], so no caller ever waits for the bus.
+ */
+#define GPIO_EXP_IDLE			0
+#define GPIO_EXP_BUSY			1
+
+/* Registers: 0/1 inputs, 2/3 outputs, 6/7 direction. */
+#define GPIO_EXP_REG_IN0		0
+#define GPIO_EXP_REG_OUT0		2
+#define GPIO_EXP_REG_DIR0		6
+
+__xdata uint8_t gpio_exp_state;
+__xdata uint8_t gpio_exp_reg;		/* register of the transfer in flight */
+__xdata uint8_t gpio_exp_wr;		/* that transfer is a write */
+__xdata uint8_t gpio_exp_dirty;		/* bit 0/1 outputs, 2/3 directions queued */
+__xdata uint8_t gpio_exp_sampled;	/* input ports sampled since power-up */
+__xdata uint8_t gpio_exp_next;		/* input port to sample next */
+__xdata struct timer gpio_exp_poll, gpio_exp_io;
+
+/*
+ * Start one transfer. The controller clocks it through on its own, so the
+ * caller never spins; gpio_exp_task() looks at the status on the next pass.
+ */
+static void gpio_exp_start(uint8_t reg, bool write, uint8_t val) __banked
+{
+	uint8_t dev = machine.gpio_exp.addr;
+
+	if (write)
+		REG_WRITE(RTL837X_REG_I2C_OUT, 0, 0, 0, val);
+	REG_WRITE(RTL837X_REG_I2C_IN, 0, 0, 0, reg);
+	REG_WRITE(RTL837X_REG_I2C_CTRL, 0x00,
+		  0x1 << (I2C_MEM_ADDR_WIDTH - 16),
+		  (dev >> 5) | machine.gpio_exp.i2c,
+		  ((dev << 3) & 0xff) | (write ? 0x5 : 0x1));
+
+	gpio_exp_reg = reg;
+	gpio_exp_wr = write;
+	gpio_exp_state = GPIO_EXP_BUSY;
+	timer_set(&gpio_exp_io, GPIO_EXP_IO_TICKS);
+}
+
+/* Queue a shadow register; the task sends it, lowest bit first */
+static void gpio_exp_queue(uint8_t port, bool direction) __banked
+{
+	gpio_exp_dirty |= 1 << ((direction ? 2 : 0) + (port & 1));
+}
+
+/*
+ * One step of the expander state machine. Called from idle(), so it must never
+ * wait: it either starts a transaction, or checks the one that is in flight,
+ * or returns immediately.
+ */
+void gpio_exp_task(void) __banked
+{
+	uint8_t bit;
+	uint8_t port;
+
+	if (gpio_exp_state == GPIO_EXP_BUSY) {
+		reg_read(RTL837X_REG_I2C_CTRL);
+		if (SFR_DATA_0 & 0x1) {
+			if (!timer_expired(&gpio_exp_io))
+				return;		/* keep the state, try again next pass */
+			gpio_exp_state = GPIO_EXP_IDLE;
+			return;
+		}
+		if (!(SFR_DATA_0 & 0x2) && !gpio_exp_wr) {
+			reg_read(RTL837X_REG_I2C_OUT);
+			port = gpio_exp_reg & 1;
+			gpio_exp_in[port] = SFR_DATA_0;
+			gpio_exp_sampled |= 1 << port;
+		}
+		gpio_exp_state = GPIO_EXP_IDLE;
+		return;				/* one transaction per pass */
+	}
+
+	/* Queued writes first: a module insertion sets TX_DISABLE through here */
+	for (bit = 0; bit < 4; bit++) {
+		if (!(gpio_exp_dirty & (1 << bit)))
+			continue;
+		gpio_exp_dirty &= ~(1 << bit);
+		port = bit & 1;
+		if (bit < 2)
+			gpio_exp_start(GPIO_EXP_REG_OUT0 + port, true, gpio_exp_out[port]);
+		else
+			gpio_exp_start(GPIO_EXP_REG_DIR0 + port, true, gpio_exp_dir[port]);
+		return;
+	}
+
+	/* First pass after power-up: fill both input ports before going periodic */
+	if (gpio_exp_sampled != 0x3) {
+		port = (gpio_exp_sampled & 0x1) ? 1 : 0;
+		gpio_exp_start(GPIO_EXP_REG_IN0 + port, false, 0);
+		return;
+	}
+
+	if (timer_expired(&gpio_exp_poll)) {
+		timer_reset(&gpio_exp_poll);
+		gpio_exp_next ^= 1;
+		gpio_exp_start(GPIO_EXP_REG_IN0 + gpio_exp_next, false, 0);
+	}
+}
+
+/*
+ * Finish a transfer that the expander state machine left in flight, so that a
+ * blocking user of the same controller does not overwrite its result. Called
+ * from sfp_read_block() before it programs the controller; the wait is bounded
+ * by the same guard the state machine uses.
+ */
+static void gpio_exp_reap(void) __banked
+{
+	uint8_t port;
+
+	if (gpio_exp_state != GPIO_EXP_BUSY)
+		return;
+
+	reg_read(RTL837X_REG_I2C_CTRL);
+	while ((SFR_DATA_0 & 0x1) && !timer_expired(&gpio_exp_io)) {
+		reg_read(RTL837X_REG_I2C_CTRL);
+	}
+
+	if (!(SFR_DATA_0 & 0x3) && !gpio_exp_wr) {
+		reg_read(RTL837X_REG_I2C_OUT);
+		port = gpio_exp_reg & 1;
+		gpio_exp_in[port] = SFR_DATA_0;
+		gpio_exp_sampled |= 1 << port;
+	}
+	gpio_exp_state = GPIO_EXP_IDLE;
+}
+
+/*
+ * Programs the four configuration registers. Runs once from setup_i2c(), before
+ * the idle hook exists and before anything else uses the bus, so it stays
+ * blocking: there is nothing to overlap with at that point.
+ */
+static void gpio_exp_write_now(uint8_t reg, uint8_t val) __banked
+{
+	uint8_t dev = machine.gpio_exp.addr;
+
+	REG_WRITE(RTL837X_REG_I2C_OUT, 0, 0, 0, val);
+	REG_WRITE(RTL837X_REG_I2C_IN, 0, 0, 0, reg);
+	REG_WRITE(RTL837X_REG_I2C_CTRL, 0x00,
+		  0x1 << (I2C_MEM_ADDR_WIDTH - 16),
+		  (dev >> 5) | machine.gpio_exp.i2c,
+		  ((dev << 3) & 0xff) | 0x5);
+	do {
+		reg_read(RTL837X_REG_I2C_CTRL);
+	} while (SFR_DATA_0 & 0x1);
+}
+
+void gpio_exp_setup(void) __banked
+{
+	gpio_exp_out[0] = machine.gpio_exp.out[0];
+	gpio_exp_out[1] = machine.gpio_exp.out[1];
+	gpio_exp_dir[0] = machine.gpio_exp.dir[0];
+	gpio_exp_dir[1] = machine.gpio_exp.dir[1];
+
+	gpio_exp_in[0] = gpio_exp_in[1] = 0xff;
+	gpio_exp_state = GPIO_EXP_IDLE;
+	gpio_exp_dirty = 0;
+	gpio_exp_sampled = 0;
+	gpio_exp_next = 0;
+	timer_set(&gpio_exp_poll, GPIO_EXP_POLL_TICKS);
+
+	// Levels first, so pins that become outputs start at them
+	gpio_exp_write_now(GPIO_EXP_REG_OUT0, gpio_exp_out[0]);
+	gpio_exp_write_now(GPIO_EXP_REG_OUT0 + 1, gpio_exp_out[1]);
+	gpio_exp_write_now(GPIO_EXP_REG_DIR0, gpio_exp_dir[0]);
+	gpio_exp_write_now(GPIO_EXP_REG_DIR0 + 1, gpio_exp_dir[1]);
+}
+
+/*
+ * Answers from the cache; gpio_exp_task() refreshes it at 4 Hz.
+ */
+bool gpio_exp_test(uint8_t pin) __banked
+{
+	pin -= GPIO_EXP_BASE;
+	return (gpio_exp_in[pin >> 3] >> (pin & 7)) & 1;
+}
+
 /*
  * Setup a GPIO pin as input
- * pin: GPIO pin number 0-63
+ * pin: GPIO pin number 0-63 or GPIO_EXP(n)
  */
 void gpio_input_setup(uint8_t pin) __banked {
 	if (pin == GPIO_NA) { 
+		return;
+	}
+
+	if (pin >= GPIO_EXP_BASE) {
+		pin -= GPIO_EXP_BASE;
+		gpio_exp_dir[pin >> 3] |= 1 << (pin & 7);
+		gpio_exp_queue(pin >> 3, true);
 		return;
 	}
 
@@ -85,12 +282,26 @@ void gpio_input_setup(uint8_t pin) __banked {
 
 /*
  * Setup a GPIO pin as output
- * pin: GPIO pin number 0-63
+ * pin: GPIO pin number 0-63 or GPIO_EXP(n)
  * initial_val: 1 for bit set in RTL837X_REG_GPIO_xx_OUTPUT, 0 for bit not set
  */
 void gpio_output(uint8_t pin, __xdata bool initial_val) __banked {
 	if (pin == GPIO_NA)
 		return;
+
+	if (pin >= GPIO_EXP_BASE) {
+		uint8_t port, bit;
+
+		pin -= GPIO_EXP_BASE;
+		port = pin >> 3;
+		bit = 1 << (pin & 7);
+		if (initial_val)
+			gpio_exp_out[port] |= bit;
+		else
+			gpio_exp_out[port] &= ~bit;
+		gpio_exp_queue(port, false);
+		return;
+	}
 
 	uint16_t reg = gpio_output_reg(pin);
 
@@ -104,12 +315,20 @@ void gpio_output(uint8_t pin, __xdata bool initial_val) __banked {
 
 /*
  * Setup a GPIO pin as output
- * pin: GPIO pin number 0-63
+ * pin: GPIO pin number 0-63 or GPIO_EXP(n)
  * initial_val: 1 for bit set in RTL837X_REG_GPIO_xx_OUTPUT, 0 for bit not set
  */
 void gpio_output_setup(uint8_t pin, __xdata bool initial_val) __banked {
 	if (pin == GPIO_NA)
 		return;
+
+	if (pin >= GPIO_EXP_BASE) {
+		gpio_output(pin, initial_val);
+		pin -= GPIO_EXP_BASE;
+		gpio_exp_dir[pin >> 3] &= ~(1 << (pin & 7));
+		gpio_exp_queue(pin >> 3, true);
+		return;
+	}
 
 	gpio_mux_setup(pin);
 
@@ -130,6 +349,8 @@ bool sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) __banked __reentrant
 	len--;
 	if (len > 15)
 		return false;
+
+	gpio_exp_reap();	/* the expander may hold the controller */
 
 	dev = (reg & 0x80) ? 0x51 : 0x50;	// 0x51 holds the diagnostics, 0x50 the module data
 	reg &= 0x7f;
