@@ -156,6 +156,8 @@ void rtl837x_init(void) __banked
 		if (machine.log_to_phys_port[i] != NOP)
 			// Bit 6 (0x40) enables replacement of the RTL-VLAN tag with an 802.1Q VLAN tag
 			REG_SET(reg, 0xf77);
+		else
+			reg_bit_set(RTL837X_REG_MAC_FORCE_MODE + (i << 2), 0);
 		reg += 0x100;
 	}
 	REG_SET(reg, 0xf77);
@@ -190,6 +192,9 @@ void rtl837x_init(void) __banked
 		phy_mask |= 0x08;
 	if (machine.sds_settings[1].usage == SDS_EPHY)
 		phy_mask |= 0x100;
+	for (char i = 0; i <= MACHINE_MAX_PORT; i++)
+		if (machine.log_to_phys_port[i] == NOP)
+			phy_mask &= ~(1 << i);
 	phy_write_mask(phy_mask, PHY_MMD31, 0xa610, 0x2058);
 
 	// Enables MAC access, SMI_GLB_CTRL
