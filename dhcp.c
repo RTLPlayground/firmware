@@ -165,7 +165,6 @@ void dhcp_send_discover(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_MESSAGE_DISCOVER;
 
 	dhcp_addopt_client_id();
-	dhcp_addopt_request_ip();
 	dhcp_addopt_hostname();
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAMS;
@@ -175,13 +174,9 @@ void dhcp_send_discover(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
-	// Padding to 300 bytes
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
+	// BOOTP requires at least 300 bytes of payload
+	while (sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr < 300)
+		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
 
 	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 	dhcp_state.state = DHCP_DISCOVER_SENT;
@@ -211,13 +206,9 @@ void dhcp_send_request(void)
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_PARAM_DNS;
 
 	DHCP_OPT[dhcp_state.opt_ptr++] = DHCP_END;
-	// Padding to 300 bytes
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
-	DHCP_OPT[dhcp_state.opt_ptr++] = 0;
+	// BOOTP requires at least 300 bytes of payload
+	while (sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr < 300)
+		DHCP_OPT[dhcp_state.opt_ptr++] = 0;
 
 	uip_udp_send(sizeof(struct dhcp_pkt) + dhcp_state.opt_ptr);
 	dhcp_state.state = DHCP_REQUEST_SENT;
@@ -319,7 +310,8 @@ void parse_dhcp(void)
 		parse_opts();
 		print_string("DHCP offer received for IP "); dhcp_print_ip(dhcp_state.current_ip);
 		write_char('\n');
-		dhcp_send_request();
+		// Sent from the next poll, where the source address is 0.0.0.0
+		dhcp_state.state = DHCP_OFFERED;
 	} else if (DHCP_OPT[dhcp_state.opt_ptr++] == DHCP_MESSAGE_ACK) {
 		parse_opts();
 		print_string("DHCP ACK, our IP is "); dhcp_print_ip(dhcp_state.current_ip);
@@ -347,6 +339,7 @@ void parse_dhcp(void)
 		if (!dhcp_state.renewal)
 			dhcp_state.renewal = 60;
 		dhcp_state.state = DHCP_LEASING;
+		dhcp_state.bound = 1;
 		timer_set(&dhcp_second, SYS_TICK_HZ);
 		dhcp_state.dhcp_timer = dhcp_state.renewal > 0xffff ? 0xffff : dhcp_state.renewal;
 	}
@@ -361,6 +354,7 @@ void dhcp_start(void) __banked
 	 * runs the state machine too and the timers count down once per socket. */
 	if (dhcp_state.state != DHCP_OFF)
 		dhcp_stop();
+	dhcp_state.bound = 0;
 	uip_ipaddr(server, 255,255,255,255);
 	dhcp_state.conn = uip_udp_new(&server, HTONS(DHCPC_SERVER_PORT));
 	dhcp_state.current_ip[0] = dhcp_state.current_ip[1] = dhcp_state.current_ip[2] = dhcp_state.current_ip[3] = 0;
@@ -402,6 +396,8 @@ void dhcp_callback(uint16_t lport) __banked
 	} else {
 		if (dhcp_state.state == DHCP_START) {
 			dhcp_send_discover();
+		} else if (dhcp_state.state == DHCP_OFFERED) {
+			dhcp_send_request();
 		} else if (timer_expired(&dhcp_second)) {
 			timer_reset(&dhcp_second);
 			dhcp_state.dhcp_timer--;

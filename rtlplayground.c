@@ -1041,7 +1041,18 @@ void handle_tx(void)
 		}
 	}
 	for(uint8_t i = 0; i < UIP_UDP_CONNS; i++) {
-		uip_udp_periodic(i);
+		/* RFC 2131 4.1: DHCP goes out from 0.0.0.0 until the lease. uIP stamps the
+		 * source from uip_hostaddr after the callback returns, so swap it around the
+		 * poll only: the old address stays reachable if no server ever answers. */
+		if (dhcp_state.state != DHCP_OFF && !dhcp_state.bound && &uip_udp_conns[i] == dhcp_state.conn) {
+			__xdata uip_ipaddr_t dhcp_fallback_ip;
+			uip_ipaddr_copy(dhcp_fallback_ip, uip_hostaddr);
+			uip_ipaddr(&uip_hostaddr, 0,0,0,0);
+			uip_udp_periodic(i);
+			uip_ipaddr_copy(uip_hostaddr, dhcp_fallback_ip);
+		} else {
+			uip_udp_periodic(i);
+		}
 		if(uip_len > 0) {
 			uip_arp_out();
 			tcpip_output();
