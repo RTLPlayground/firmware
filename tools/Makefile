@@ -4,7 +4,8 @@ ifndef BUILDDIR
 	BUILDDIR = output
 endif
 
-all: create_build_dir $(BUILDDIR)/injector $(BUILDDIR)/fileadder \
+.PHONY: all clean create_build_dir
+all: $(BUILDDIR)/injector $(BUILDDIR)/fileadder \
 	$(BUILDDIR)/crc_calculator $(BUILDDIR)/imagebuilder
 
 create_build_dir:
@@ -13,14 +14,14 @@ create_build_dir:
 clean:
 	rm -rf $(BUILDDIR)
 
-$(BUILDDIR)/injector: injector.c
+$(BUILDDIR)/injector: injector.c | create_build_dir
 	gcc $^ $(CCFLAGS) $@
 
-$(BUILDDIR)/fileadder: fileadder.c
+$(BUILDDIR)/fileadder: fileadder.c | create_build_dir
 	gcc $^ $(CCFLAGS) $@ $(shell pkg-config --cflags --libs zlib)
 
-$(BUILDDIR)/crc_calculator: crc_calculator.c
+$(BUILDDIR)/crc_calculator: crc_calculator.c | create_build_dir
 	gcc $^ $(CCFLAGS) $@
 
-$(BUILDDIR)/imagebuilder: imagebuilder.c
+$(BUILDDIR)/imagebuilder: imagebuilder.c | create_build_dir
 	gcc $^ $(CCFLAGS) $@
