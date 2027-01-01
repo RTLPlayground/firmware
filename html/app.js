@@ -3698,8 +3698,13 @@ function vlanFill() {
                 })
             }).then(function(d) {
                 var tr = tb.insertRow();
+                tr.id = "vlr" + v.id;
+                tr._apiData = d;
+                tr.className = v.id == $("vtitle").dataset.id ? "sel" : "";
+
                 tr.onclick = function(e) {
                     e.preventDefault();
+                    $("vlr" + v.id)._apiData = null;
                     vlanLoad(v.id);
                 };
                 var l = h("a", {
@@ -3842,7 +3847,8 @@ function vlanLoad(vid) {
         toast(t("v_vid_err"), "err");
         return;
     }
-    getJSON("/vlan.json?vid=" + vid).then(function(d) {
+    var row = $("vlr" + vid), data = row && row._apiData;
+    (data ? Promise.resolve(data) : getJSON("/vlan.json?vid=" + vid)).then(function(d) {
         $("vtitle").innerText = "VLAN " + vid + (d.name ? " (" + (d.name) + ")" : "");
         $("vtitle").dataset.id = vid;
         $("vtitle").dataset.name = d.name;
@@ -3858,7 +3864,7 @@ function vlanLoad(vid) {
             n: vid
         }), "ok");
         for (const vlanRow of $("vtable").tBodies[0].rows) {
-            vlanRow.className = vlanRow.firstChild.firstChild.dataset.id == vid ? "sel" : "";
+            vlanRow.className = vlanRow.firstChild.firstChild.dataset.id == $("vtitle").dataset.id ? "sel" : "";
         }
     }).catch(function() {
         toast(t("v_notfound", {
@@ -4036,11 +4042,11 @@ tabHooks.vlan = {
             })
         })
     },
-};
+}
 
 function VlanInit() {
     vlanLoad($("vtable").tBodies[0].firstChild.firstChild.firstChild.dataset.id)
-};
+}
 var l2Rows = [],
     l2SortCol = "pport",
     l2SortDir = 1,
