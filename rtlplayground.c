@@ -1209,6 +1209,7 @@ static void handle_tick(void)
 
 		// Check for button presses once a second
 		handle_button();
+		sds_check_sfp_rx();
 		link_irq = 1;
 		// Age the ARP cache: uip_arp_timer() expects a 10 s cadence
 		if (++arp_age_secs >= 10) {

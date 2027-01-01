@@ -17,7 +17,7 @@ CFLAGS   = -std=gnu11 -g -O1 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-un
            -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer \
            -include sdcc_shim.h -Istub -I$(SRCROOT) -I$(SRCROOT)/httpd -I$(SRCROOT)/uip
 ifeq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
-CFLAGS  += -Wno-builtin-declaration-mismatch
+CFLAGS  += -Wno-builtin-declaration-mismatch -Wno-old-style-declaration
 endif
 LDFLAGS  = -fsanitize=address,undefined
 
@@ -31,6 +31,7 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_tick_gate \
         $(BUILDDIR)/test_health_idle \
         $(BUILDDIR)/test_timer \
+        $(BUILDDIR)/test_sds_rx \
         $(BUILDDIR)/test_cpu_vlan_full \
         $(BUILDDIR)/test_cpu_vlan_restricted \
         $(BUILDDIR)/test_cpu_vlan_8372 \
@@ -69,6 +70,11 @@ $(BUILDDIR)/test_health_idle: test_health_idle.c support.c $(SRCROOT)/cmd_editor
 
 # timer.c is compiled UNMODIFIED from the firmware tree.
 $(BUILDDIR)/test_timer: test_timer.c support.c $(SRCROOT)/cmd_editor.c $(SRCROOT)/timer.c | $(BUILDDIR)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+# rtl837x_serdes.c is compiled UNMODIFIED from the firmware tree, with a table that it doesn't use.
+$(BUILDDIR)/test_sds_rx: CFLAGS += -Wno-unused-const-variable
+$(BUILDDIR)/test_sds_rx: test_sds_rx.c $(SRCROOT)/rtl837x_serdes.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 # Exercise the production RX ring reader; only the hardware DMA edge is mocked.

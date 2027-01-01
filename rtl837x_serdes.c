@@ -298,14 +298,15 @@ reset:
 	delay(4);
 }
 
-void static serdes_reset_r(uint8_t sds) {
+/* Has the 10G receiver a signal, but no lock on it? */
+bool static serdes_rx_stuck(uint8_t sds) {
 	uint16_t val;
 
 	sds_read(sds, SDS_PAGE_FRC, SDS_REG_FRC);
 	val = SFR_DATA_U16;
 
 	if ((val & (SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK)) == SDS_FRC_RX_EN_ON_MASK)
-		return;
+		return false;
 
 	sds_modify(sds, 0x21, 0x00, BITU16(2), BITU16(2));
 	sds_modify(sds, 0x36, 0x05, ((uint16_t)0xf) << 11, ((uint16_t)0x8) << 11);
@@ -317,33 +318,30 @@ void static serdes_reset_r(uint8_t sds) {
 
 	bool nsq = (val & BITU16(6)) == BITU16(6);
 	if (nsq == false)
-		goto no_reset;
+		return false;
 
 	bool rx_idle = (val & BITU16(7)) == BITU16(7);
 	if (rx_idle == true)
-		goto no_reset;
+		return false;
 
 	sds_read(sds, SDS_PAGE_CTRL05, SDS_REG_CTRL05_10GR_STS);
 	val = SFR_DATA_U16;
 
 	bool sync_ok = (val & SDS_CTRL05_10GR_STS_SYNC_OK) == SDS_CTRL05_10GR_STS_SYNC_OK;
 	if (sync_ok == false)
-		goto reset;
+		return true;
 	else {
 		bool link_ok = (val & SDS_CTRL05_10GR_STS_LINK_OK) == SDS_CTRL05_10GR_STS_LINK_OK;
 		if (link_ok == false)
-			goto reset;
+			return true;
 		bool hi_ber = (val & SDS_CTRL05_10GR_STS_HI_BER) == SDS_CTRL05_10GR_STS_HI_BER;
 		if (hi_ber == true)
-			goto reset;
+			return true;
 	}
-	return;
+	return false;
+}
 
-no_reset:
-	print_string("No reset because not active\n");
-	return;
-
-reset:
+void static serdes_reset_r(uint8_t sds) {
 	print_string("\tReset_r SERDES\n");
 
 	sds_modify(sds, SDS_PAGE_FRC, SDS_REG_FRC, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK);
@@ -477,7 +475,11 @@ void print_sds_mode(enum sds_modes interface) {
 	print_string(msg);
 }
 
+// Seconds that the receiver of an SFP port has been stuck
+static __xdata uint8_t rx_stuck_secs[2];
+
 void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool en_inband) __banked {
+	rx_stuck_secs[sds] = 0;
 	print_string("Set SDS: "); print_byte(sds);
     print_string(", mode: ");
 	print_sds_mode(interface);
@@ -578,10 +580,40 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 	switch (interface) {
     	case SDS_10G_USXGMII:
 		case SDS_10GBASER:
-			serdes_reset_r(sds);
+			if (serdes_rx_stuck(sds))
+				serdes_reset_r(sds);
 			break;
 		default:
 			serdes_reset_x(sds);
 			break;
+	}
+}
+
+/*
+ * A 10GBASE-R receiver can stay without lock when the partner's signal comes
+ * back after a break, so SFP ports are checked again once a second. A signal
+ * that it can never lock to looks the same, so the resets come after 1, 2, 4,
+ * 8, ... seconds without lock, and in the end every 64.
+ */
+void sds_check_sfp_rx(void) __banked
+{
+	for (__xdata uint8_t sds = 0; sds < 2; sds++) {
+		if (machine.sds_settings[sds].usage != SDS_SFP)
+			continue;
+
+		reg_read_m(RTL837X_REG_SDS_MODES);
+		uint8_t mode = sds ? (sfr_data[3] >> 5) | ((sfr_data[2] & 0x3) << 3) : sfr_data[3] & 0x1f;
+		if (mode != SDS_10GBASER || !serdes_rx_stuck(sds)) {
+			rx_stuck_secs[sds] = 0;
+			continue;
+		}
+
+		uint8_t secs = ++rx_stuck_secs[sds];
+		if (secs & (secs - 1))
+			continue;
+		if (secs == 128)
+			rx_stuck_secs[sds] = 64;
+		print_string("\n<SFP-RX NO LOCK>  port: "); print_phys_port(sds ? MAC_SDS1 : MAC_SDS0); write_char('\n');
+		serdes_reset_r(sds);
 	}
 }
