@@ -9,22 +9,22 @@ Please be mindful of the maintainers' time; if it is too verbose for you to want
 <!-- Any related or issues solved by this PR like: "Fixes #123" or "Part of #123" -->
 
 ### Type of Change
-- [ ] Bug Fix
-- [ ] New Feature
-- [ ] New Device (machine.json/PCB/Docs only)
-- [ ] New Hardware (changes outside of the PCB/machine.json required)
-- [ ] Documentation update that is not a new device
-- [ ] Code Refactor (this means: no functional changes)
-- [ ] Other (please describe):
+- - [ ] Bug Fix
+- - [ ] New Feature
+- - [ ] New Device (machine.json/PCB/Docs only)
+- - [ ] New Hardware (changes outside of the PCB/machine.json required)
+- - [ ] Documentation update that is not a new device
+- - [ ] Code Refactor (this means: no functional changes)
+- - [ ] Other (please describe):
 
 ### Checklist
 Please check all that apply. Leave unverified items unchecked and explain why in either Review or Additional Notes.
-- [ ] My code follows the project’s coding style (for C this is: https://www.kernel.org/doc/html/v4.10/process/coding-style.html, in JS this is 4-spaces-per-tab, K&R-style formatting).
-- [ ] I have tested the changes on the relevant hardware.
-- [ ] I have added or updated documentation as needed.
-- [ ] All existing and any new tests pass.
-- [ ] I have personally read and reviewed the entire diff and the relevant code before opening this PR and understand the implementation.
-- [ ] I have the development knowledge to understand, test, and maintain the implementation and answer review questions.
+- - [ ] My code follows the project’s coding style (for C this is: https://www.kernel.org/doc/html/v4.10/process/coding-style.html, in JS this is 4-spaces-per-tab, K&R-style formatting).
+- - [ ] I have tested the changes on the relevant hardware.
+- - [ ] I have added or updated documentation as needed.
+- - [ ] All existing and any new tests pass.
+- - [ ] I have personally read and reviewed the entire diff and the relevant code before opening this PR and understand the implementation.
+- - [ ] I have the development knowledge to understand, test, and maintain the implementation and answer review questions.
 
 ### How to Review
 <!-- Describe the steps to test and use your changes. Include required setup/CLI configuration and explain the before/after effect. -->
