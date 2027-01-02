@@ -18,7 +18,7 @@ __code const struct machine machine = {
 	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS( GPIO39_I2C_SDA4, GPIO40_I2C_SCL3_MDC1 ),
     .reset_pin = GPIO_NA,
     .flash_sio = 0,
-	.mdi_cfg = MDI_CFG(MDI_SWAPPED, MDI_SWAPPED, MDI_STRAIGHT, MDI_STRAIGHT),
+	.mdi_cfg = MDI_CFG(MDI_STRAIGHT, MDI_STRAIGHT, MDI_STRAIGHT, MDI_STRAIGHT),
     .high_leds = { .mux = LED_28_SYS | LED_29, .enable = LED_27 | LED_28_SYS | LED_29 },
     .port_led_set = { 0, 0, 0, 3, 2, 2, 0, 0, 3 },
     .mac_flash_offset = 0,

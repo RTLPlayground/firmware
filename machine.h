@@ -13,12 +13,19 @@
 #endif
 #define MACHINE_PCB_INFO MACHINE_STR(MACHINE_PCB_NAME)
 
-// MDI pair polarity of the four internal PHYs, one argument per PHY (port 1
-// first). An invalid argument is caught at compile time the same way I2CBUS()
-// does it.
+// MDI pair polarity of the four internal PHYs (RTL837X_CFG_PHY_MDI_REVERSE,
+// 0x0A90[3:0]), one argument per PHY (P0..P3 / port 1 first). An invalid
+// argument is caught at compile time the same way I2CBUS() does it.
+//
+// In RTL8372N silicon the power-on reset value of 0x0A90[3:0] is 0x03: bits
+// 0..1 (P0/P1) are active-low (1 = straight, 0 = swapped), while bits 2..3
+// (P2/P3) are active-high (0 = straight, 1 = swapped). XORing with 0x03 makes
+// MDI_STRAIGHT/MDI_SWAPPED uniform across all four PHYs:
+//   all straight -> 0x03 (chip power-on reset)
+//   all swapped  -> 0x0c (MDI_DEFAULT, used by retail switches with reversed pairs)
 //
 // A board that does not care leaves the field at zero, which means "not
-// overridden" and keeps the reset default. The bit cannot simply default to
+// overridden" and keeps MDI_DEFAULT (0x0c). The bit cannot simply default to
 // MDI_DEFAULT in MACHINE_COMMON_SETTING because SDCC rejects a board that
 // overrides an already specified initializer (error 203).
 #define MDI_DEFAULT  0x0c
@@ -27,9 +34,9 @@
 #define MDI_SWAPPED  1
 #define MDI_CFG_VALID(p) (0 * sizeof(char[((p) == MDI_STRAIGHT || (p) == MDI_SWAPPED) ? 1 : 0]))
 #define MDI_CFG(p1, p2, p3, p4) \
-	((uint8_t)(MDI_CFG_SET | (p1) | ((p2) << 1) | ((p3) << 2) | ((p4) << 3) | \
+	((uint8_t)(MDI_CFG_SET | ((((p1) | ((p2) << 1) | ((p3) << 2) | ((p4) << 3)) ^ 0x03)) | \
 		   MDI_CFG_VALID(p1) | MDI_CFG_VALID(p2) | MDI_CFG_VALID(p3) | MDI_CFG_VALID(p4)))
-// Register value to write: the configured polarity, or the reset default.
+// Register value to write: the configured polarity, or MDI_DEFAULT (0x0c).
 #define MDI_CFG_VALUE(cfg) ((cfg) ? (uint8_t)((cfg) & 0x0f) : MDI_DEFAULT)
 
 
@@ -182,8 +189,8 @@ struct machine {
 	// forwarding in hardware.
 	uint8_t flash_sio;
 	// Copper PHY MDI pair polarity, built with MDI_CFG(). Zero means "not
-	// overridden" and keeps the reset default, which every board without
-	// mirrored pairs relies on.
+	// overridden" and keeps MDI_DEFAULT (0x0c, all four PHYs swapped relative
+	// to the chip's 0x03 power-on reset value).
 	uint8_t mdi_cfg;
 };
 
