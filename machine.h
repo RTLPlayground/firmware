@@ -32,6 +32,18 @@
 // Register value to write: the configured polarity, or the reset default.
 #define MDI_CFG_VALUE(cfg) ((cfg) ? (uint8_t)((cfg) & 0x0f) : MDI_DEFAULT)
 
+// Per-lane SerDes P/N polarity, applied in sds_init() to both encodings
+// (8B/10B: page 0 reg 0, TX 0x100 / RX 0x200; 64B/66B: page 6 reg 2,
+// TX 0x4000 / RX 0x2000). Zero means "not overridden" and keeps the
+// RTL837xN default (RX swap on both lanes).
+#define SDS_POL_SET  0x10
+#define SDS0_TX_INV  0x01
+#define SDS0_RX_INV  0x02
+#define SDS1_TX_INV  0x04
+#define SDS1_RX_INV  0x08
+#define SDS_POL_VALID(f) (0 * sizeof(char[(((f) & ~0x0f) == 0) ? 1 : 0]))
+#define SDS_POL(flags) ((uint8_t)(SDS_POL_SET | ((flags) & 0x0f) | SDS_POL_VALID(flags)))
+
 
 // rtl8261_sds_inv flags, the RTL8261BE datasheet names
 #define RTL8261_HSO_INV 0x80	// PHY to switch
@@ -185,6 +197,9 @@ struct machine {
 	// overridden" and keeps the reset default, which every board without
 	// mirrored pairs relies on.
 	uint8_t mdi_cfg;
+	// Per-lane SerDes P/N polarity, built with SDS_POL(). Zero means "not
+	// overridden" and keeps the RTL837xN default (RX swap on both lanes).
+	uint8_t sds_pol;
 };
 
 struct machine_runtime

@@ -47,7 +47,24 @@ void static sds_init(void)
 
 	phy_write_mask(0x1, PHY_MMD30, 0xd, pval);
 
-	if (machine_detected.isN) {
+	if (machine.sds_pol & SDS_POL_SET) {
+		print_string("  SDS-pol");
+		for (uint8_t sds = 0; sds < 2; sds++) {
+			uint8_t pol = machine.sds_pol >> (sds ? 2 : 0);
+			uint16_t set8b = 0;
+			uint16_t set64b = 0;
+			if (pol & 1) {
+				set8b |= 0x100;
+				set64b |= 0x4000;
+			}
+			if (pol & 2) {
+				set8b |= 0x200;
+				set64b |= 0x2000;
+			}
+			sds_modify(sds, 0, 0, 0x300, set8b);
+			sds_modify(sds, 6, 2, 0x6000, set64b);
+		}
+	} else if (machine_detected.isN) {
 		print_string("  N-settings");
 		for (uint8_t sds = 0; sds < 2; sds++) {
 			// Serdes: RX PN swap for 8B/10B
