@@ -12,6 +12,7 @@ Also the RJ45 connectors can be all plastic/non-shielded or with metal shielding
 | Horaco |ZX-SWTG124AS | Yes | PCB-SWTG024AS-V2.0-17452 | ??? | ??? | 8372 |
 | Xikestore |SKS3200M-4GPY2XF | Yes | PCB-SWTG024AS-V2.0-17452 | CM-23-08-2043 023-16721 | 2048 KiB | 8372 |
 | Sodola | SL-SWTG124AS-D | Yes | PCB-SWTG024AS-V2.0-17452 | ??? | 2048 KiB | 8372 |
+| MokerLink | 2G040210GS | No | PCB-SWTG024AS-V2.0-17452 | ??? | 512 KiB (W25Q40) | 8372 |
 
 ## PCB
 
