@@ -1,0 +1,4 @@
+# Keep LF in every checkout. With core.autocrlf=true (the Git for Windows
+# default) sdcc/build.sh, the SDCC patches and the Makefile get CRLF and the
+# toolchain build fails.
+* text=auto eol=lf
