@@ -1666,6 +1666,10 @@ void main(void)
 		reg_read(RTL837X_REG_RESET);
 	} while (SFR_DATA_0 & (1 << RESET_NIC_BIT));
 	print_string("NIC reset\n");
+	/* Never relay the Nearest Bridge group address 01:80:c2:00:00:0e (LLDP):
+	 * https://standards.ieee.org/products-programs/regauth/grpmac/public/
+	 * "lldp on" turns this into a trap to the CPU. */
+	trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_DROP);
 
 	uip_ipaddr(&uip_hostaddr, ownIP[0], ownIP[1], ownIP[2], ownIP[3]);
 	uip_ipaddr(&uip_draddr, gatewayIP[0], gatewayIP[1], gatewayIP[2], gatewayIP[3]);
